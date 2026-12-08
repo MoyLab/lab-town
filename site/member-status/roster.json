@@ -5,5 +5,12 @@
     "sprite": 0,
     "memberType": "student",
     "appearance": "custom"
+  },
+  "101260001": {
+    "role": "member-101260001",
+    "name": "文艺",
+    "sprite": 1,
+    "memberType": "student",
+    "appearance": "custom"
   }
 }
