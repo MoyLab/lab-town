@@ -1,21 +1,20 @@
 name: Merge member status
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_run:
+    workflows: [Receive member status PR]
+    types: [completed]
 permissions:
   contents: write
   pull-requests: write
   actions: write
 jobs:
   status:
-    if: github.event.pull_request.draft == false
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       # Run only the validator from the trusted base. Never check out the PR head.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
       - run: python .github/merge-member-status.py
         env:

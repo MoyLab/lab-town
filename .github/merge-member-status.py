@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from urllib.parse import urlencode
 
 KINDS = {"study", "writing", "project", "travel"}
 
@@ -46,9 +47,28 @@ def validate(raw, now):
 
 def main():
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-    pr = event["pull_request"]
+    run = event["workflow_run"]
     repo = os.environ["GITHUB_REPOSITORY"]
     root = f"repos/{repo}"
+    head_repo = run.get("head_repository")
+    if not head_repo:
+        return
+    query = {
+        "base": "main",
+        "head": f"{head_repo['owner']['login']}:{run['head_branch']}",
+        "state": "open",
+    }
+    candidates = api(f"{root}/pulls?{urlencode(query)}")
+    matches = [
+        pr for pr in candidates
+        if not pr["draft"] and pr["head"]["sha"] == run["head_sha"]
+        and pr["head"]["repo"] and pr["head"]["repo"]["id"] == head_repo["id"]
+    ]
+    if len(matches) != 1:
+        return
+    pr = api(f"{root}/pulls/{matches[0]['number']}")
+    if pr["head"]["sha"] != run["head_sha"] or pr["base"]["sha"] != os.environ["GITHUB_SHA"]:
+        raise ValueError("PR or base changed before validation.")
     roster = json.loads(Path("site/member-status/roster.json").read_text())
     member = roster.get(str(pr["user"]["id"]))
     if pr["changed_files"] != 1:
