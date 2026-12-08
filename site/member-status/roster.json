@@ -1,3 +1,9 @@
 {
-  "236174621": {"role": "ruguoh", "name": "RuGuoH", "sprite": 0}
+  "236174621": {
+    "role": "ruguoh",
+    "name": "RuGuoH",
+    "sprite": 0,
+    "memberType": "student",
+    "appearance": "custom"
+  }
 }
