@@ -45,7 +45,7 @@ function statusIcon(index,x,y,size) {
 function drawMember(member,pose,time) {
   const x=Math.round(pose.x*16),y=Math.round(pose.y*16);
   const row={down:0,left:1,right:2,up:3}[pose.direction];
-  const [sx,sy,sw,sh]=memberFrames[row][member.sprite];
+  const [sx,sy,sw,sh]=memberFrames[row][member.sprite] || memberFrames[row][0];
   const height=38;
   const scale=height/sh;
   const width=Math.round(sw*scale);
@@ -62,7 +62,15 @@ function drawMember(member,pose,time) {
     ctx.fill();
   }
   const left=-Math.round(width/2);
-  if(member.travel) {
+  if (member.characterImage) {
+    const tile=64;
+    const size=44;
+    const column=member.travel || !pose.moving ? 0 : 1+Math.floor(time*8)%2;
+    const frameRow=member.travel ? 4 : row;
+    const anchor=Math.round(60*size/tile);
+    ctx.drawImage(member.characterImage,column*tile,frameRow*tile,tile,tile,
+      x-Math.round(size/2),y-anchor,size,size);
+  } else if(member.travel) {
     const torso=Math.round(sh*.7);
     const drawn=Math.round(torso*scale);
     ctx.drawImage(memberSprites,sx,sy,sw,torso,x+left,y-drawn,width,drawn);

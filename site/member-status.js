@@ -1,6 +1,18 @@
 const publishedMembers = [];
 const activityIcons = {study: 3, project: 0, travel: 5};
 
+async function loadCharacterImage(member) {
+  if (member.appearance !== "custom" || !/^[a-z0-9-]+$/.test(member.role)) return null;
+  const image = new Image();
+  image.src = `member-characters/${member.role}.png`;
+  try {
+    await image.decode();
+    return image.naturalWidth === 192 && image.naturalHeight === 320 ? image : null;
+  } catch {
+    return null;
+  }
+}
+
 async function loadPublishedMembers() {
   // The existing file:// map preview works independently of published data.
   if (location.protocol === "file:") return;
@@ -10,10 +22,13 @@ async function loadPublishedMembers() {
     const roster = await response.json();
     const members = await Promise.all(Object.values(roster).map(async member => {
       try {
-        const response = await fetch(`member-status/${member.role}.json`, {cache: "no-cache"});
+        const [response, characterImage] = await Promise.all([
+          fetch(`member-status/${member.role}.json`, {cache: "no-cache"}),
+          loadCharacterImage(member),
+        ]);
         if (!response.ok && response.status !== 404) return null;
         const {activities} = response.ok ? await response.json() : {activities: []};
-        return {...member, activities: activities.map(activity => ({
+        return {...member, characterImage, activities: activities.map(activity => ({
           kind: activity.kind, expiresAt: Date.parse(activity.expiresAt),
         }))};
       } catch (error) {
