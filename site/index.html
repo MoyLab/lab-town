@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>实验室小镇</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4ecdb;color:#352c20;font:16px system-ui,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 5vw}
+h1{margin:0;font-size:clamp(18px,4vw,25px)}
+.controls{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}button{background:#fff8e9;color:inherit;border:1px solid #a79570;border-radius:8px;min-width:40px;min-height:40px;font:inherit;cursor:pointer}
+main{position:relative;height:calc(100dvh - 64px);min-height:300px;overflow:hidden;background:#465c35;touch-action:none;cursor:grab}
+main:active{cursor:grabbing}
+.world{position:absolute;top:0;left:0;width:1440px;height:1168px;transform-origin:0 0;pointer-events:none}
+canvas{image-rendering:pixelated;display:block;user-select:none}
+.tool-link{position:absolute;pointer-events:auto;display:flex;align-items:flex-end;justify-content:center;text-decoration:none;cursor:pointer;color:#563a25}
+.tool-link span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tool-link:focus-visible{outline:2px dashed #653d28;outline-offset:2px}
+#expansion-note{position:absolute;z-index:1;top:12px;left:50%;transform:translateX(-50%);max-width:90%;padding:7px 14px;background:#fff1cb;color:#62452c;border:2px solid #ae8654;border-radius:5px;pointer-events:none}
+#orchard-status:not(:empty){position:absolute;z-index:1;bottom:12px;left:12px;padding:5px 10px;background:#fff3d9;color:#59442d;border-radius:5px;pointer-events:none}.orchard-link:hover{outline:2px dashed #f6d48e;border-radius:50%}
+#farm-status:not(:empty){position:absolute;z-index:1;top:56px;left:12px;padding:5px 10px;background:#fff3d9;color:#59442d;border-radius:5px;pointer-events:none}
+#editor-panel{padding:8px 5vw;background:#e7dabd}#editor-panel button{min-height:32px}.world.editing a{pointer-events:none}
+</style>
+<header>
+  <h1>实验室小镇</h1>
+  <div class="controls" aria-label="地图操作">
+    <button type="button" id="editor-toggle" aria-pressed="false">地图编辑</button>
+    <button type="button" id="out" aria-label="缩小">−</button>
+    <button type="button" id="in" aria-label="放大">＋</button>
+    <button type="button" id="reset">全览</button>
+    <button type="button" id="center">回到中心</button>
+    <button type="button" id="orchard">果园</button>
+    <button type="button" id="farm">资源农田</button>
+    <select id="resource-type" aria-label="示例资源类型"></select>
+    <button type="button" id="share-resource">分享示例资源</button>
+    <button type="button" id="coffee-preview" aria-pressed="false">演示领咖啡</button>
+    <button type="button" id="harvest-paper">登记示例论文</button>
+    <button type="button" id="harvest-patent">登记示例专利</button>
+    <button type="button" id="expand">演示扩建</button>
+    <select id="town-plan" aria-label="小镇规划视图"><option value="current">现在的小镇</option><option value="plots">30 地块编号</option><option value="finished">全部建成</option></select>
+    <select id="destination" aria-label="差旅地标"><option value="6">自由女神像</option><option value="7">埃菲尔铁塔</option><option value="8">东方明珠</option><option value="9">东京塔</option><option value="10">悉尼歌剧院</option><option value="5">行李箱</option></select>
+    <button type="button" id="celebrate" aria-pressed="false">预览竣工</button>
+    <button type="button" id="motion" aria-pressed="false">暂停动画</button>
+  </div>
+</header>
+<section id="editor-panel" hidden aria-label="地图编辑工具">
+  <select id="editor-asset" aria-label="可放置的素材"></select>
+  <button type="button" id="editor-pan">拖动地图</button>
+  <button type="button" id="editor-select">选择物件</button>
+  <button type="button" id="editor-add">放置</button>
+  <button type="button" id="editor-move" disabled>移动</button>
+  <button type="button" id="editor-delete" disabled>删除</button>
+  <button type="button" id="editor-undo" disabled>撤销</button>
+  <button type="button" id="editor-export">导出布局</button>
+  <span id="editor-status" role="status"></span>
+</section>
+<main tabindex="0" aria-label="小镇地图，可拖动或用方向键移动">
+  <div id="farm-status" role="status" aria-live="polite"></div>
+  <div id="orchard-status" role="status" aria-live="polite"></div>
+  <div id="expansion-note" role="status" hidden></div>
+  <div class="world">
+    <canvas width="1440" height="1168" role="img" aria-label="河畔实验室小镇，南侧工具街有五栋可访问的工具建筑"></canvas>
+    <nav id="orchard-links" aria-label="已挂果的公开成果"></nav>
+    <nav id="tool-links" aria-label="公开工具建筑"></nav>
+  </div>
+</main>
+<script>
+const map = document.querySelector("main");
+const image = map.querySelector("canvas");
+const {width, height} = image;
+const world = map.querySelector(".world");
+let scale, x, y, fit, drag;
+let panKey=false;
+window.addEventListener("keydown",e=>{if(e.code==="Space" && e.target===map){e.preventDefault();panKey=true;}});
+window.addEventListener("keyup",e=>{if(e.code==="Space")panKey=false;});
+window.addEventListener("blur",()=>{panKey=false;});
+function draw() {
+  const keepInside = (position, size, viewport) =>
+    size <= viewport ? (viewport - size) / 2 : Math.max(viewport - size, Math.min(0, position));
+  x = keepInside(x, width * scale, map.clientWidth);
+  y = keepInside(y, height * scale, map.clientHeight);
+  world.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
+}
+function reset() {
+  fit = Math.min(map.clientWidth / width, map.clientHeight / height);
+  scale = fit;
+  x = y = 0;
+  draw();
+}
+function zoom(factor, px = map.clientWidth / 2, py = map.clientHeight / 2) {
+  const next = Math.max(fit, Math.min(Math.max(1, fit * 3), scale * factor));
+  x = px - (px - x) * next / scale;
+  y = py - (py - y) * next / scale;
+  scale = next;
+  draw();
+}
+document.querySelector("#out").onclick = () => zoom(0.8);
+document.querySelector("#in").onclick = () => zoom(1.25);
+document.querySelector("#reset").onclick = reset;
+function focusMap(worldX) {
+  scale=Math.max(fit,Math.min(map.clientHeight/height,map.clientWidth/960));
+  x=map.clientWidth/2-worldX*scale;
+  y=(map.clientHeight-height*scale)/2;
+  draw();
+}
+document.querySelector("#center").onclick=()=>focusMap(736);
+document.querySelector("#farm").onclick=()=>{
+  scale=Math.max(fit,Math.min(map.clientWidth/430,map.clientHeight/325));
+  x=map.clientWidth/2-527*scale;
+  y=map.clientHeight*.54-531*scale;
+  draw();
+};
+document.querySelector("#share-resource").addEventListener("click",()=>document.querySelector("#farm").click());
+document.querySelector("#orchard").onclick=()=>{
+  scale=Math.max(fit,Math.min(map.clientWidth/870,map.clientHeight/385));
+  x=map.clientWidth/2-920*scale;
+  y=map.clientHeight*.53-(975+orchardShiftY*16)*scale;
+  draw();
+};
+for(const kind of ["paper","patent"]) {
+  document.querySelector("#harvest-"+kind).addEventListener("click",()=>document.querySelector("#orchard").click());
+}
+map.addEventListener("town-plan-view",event=>event.detail==="current"?focusMap(736):reset());
+map.addEventListener("town-coffee-view",()=>{
+  scale=Math.max(fit,Math.min(map.clientWidth/520,map.clientHeight/400));
+  x=map.clientWidth/2-570*scale;
+  y=map.clientHeight*.55-411*scale;
+  draw();
+});
+map.addEventListener("town-expansion",event=>focusMap(event.detail===1?1320:120));
+map.addEventListener("wheel", event => {
+  event.preventDefault();
+  const bounds = map.getBoundingClientRect();
+  zoom(event.deltaY < 0 ? 1.15 : 1 / 1.15, event.clientX - bounds.left, event.clientY - bounds.top);
+}, {passive:false});
+map.addEventListener("pointerdown", event => {
+  if (!event.isPrimary || event.button !== 0 || event.target.closest(".tool-link")) return;
+  if(!panKey && editorPlace(event)) {map.focus({preventScroll:true});return;}
+  drag = {id:event.pointerId, x:event.clientX, y:event.clientY};
+  map.setPointerCapture(event.pointerId);
+});
+map.addEventListener("pointermove", event => {
+  if (drag?.id !== event.pointerId) return;
+  x += event.clientX - drag.x;
+  y += event.clientY - drag.y;
+  drag.x = event.clientX;
+  drag.y = event.clientY;
+  draw();
+});
+map.addEventListener("lostpointercapture", () => { drag = null; });
+map.addEventListener("keydown", event => {
+  const offsets = {ArrowLeft:[48,0],ArrowRight:[-48,0],ArrowUp:[0,48],ArrowDown:[0,-48]};
+  const offset = offsets[event.key];
+  if (!offset) return;
+  event.preventDefault();
+  x += offset[0];
+  y += offset[1];
+  draw();
+});
+function resetView() {
+  reset();
+  focusMap(736);
+}
+new ResizeObserver(resetView).observe(map);
+resetView();
+</script>
+<script src="batch-02/buildings.js"></script>
+<script src="batch-03/actors.js"></script>
+<script src="town-plan.js"></script>
+<script src="town-orchard.js"></script>
+<script src="town-coffee.js"></script>
+<script src="town-farm.js"></script>
+<script src="town-layout-default.js"></script>
+<script src="town-editor.js"></script>
+<script src="town-map.js"></script>
+</html>

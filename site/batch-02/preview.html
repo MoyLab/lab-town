@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目建筑储备</title>
+<style>
+body{margin:0;background:#f4ecd9;color:#3f3828;font:16px system-ui}main{max-width:1100px;margin:auto;padding:24px}h1{margin-top:0}select{font:inherit;padding:5px}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:20px}article{padding:12px;background:#fff8e8;border:1px solid #d7c397;border-radius:12px}h2{margin:0 0 8px;font-size:17px}.plots{display:grid;grid-template-columns:1fr 1fr;gap:8px}figure{margin:0;text-align:center}canvas{display:block;width:100%;height:auto;border-radius:6px;image-rendering:pixelated}
+</style>
+<main>
+<h1>项目建筑储备</h1>
+<label>左侧地块 <select id="phase"><option value="building">成形施工</option><option value="planning">筹备</option><option value="foundation">地基</option><option value="paused">暂停</option></select></label>
+<label>项目旗 <select id="flag"><option value="#497eab">蓝</option><option value="#bc7750">橙</option><option value="#866a9f">紫</option></select></label>
+<section class="gallery" aria-label="项目建筑对照"></section>
+</main>
+<script src="buildings.js"></script>
+<script>
+const gallery=document.querySelector(".gallery");
+const phase=document.querySelector("#phase");
+const flag=document.querySelector("#flag");
+const atlas=new Image();
+const common=new Image();
+atlas.src="project-buildings.png";
+common.src="../batch-01/buildings-and-props.png";
+const stages={planning:[0,770,351,294],foundation:[365,802,356,250]};
+function draw(canvas,building,state) {
+  const ctx=canvas.getContext("2d");
+  ctx.imageSmoothingEnabled=false;
+  for(const [color,x,y,w,h] of [["#a0b66c",0,0,160,140],["#bc9b6b",12,94,136,30],["#dbc098",73,116,14,24]]) {
+    ctx.fillStyle=color;
+    ctx.fillRect(x,y,w,h);
+  }
+  const shared=stages[state];
+  const [x,y,w,h]=shared || building.frames[state==="finished"?1:0];
+  const center=shared?w/2:building.door-x;
+  const scale=shared?Math.min(112/w,82/h):Math.min(...building.frames.map(([fx,fy,fw,fh])=>
+    Math.min(67/Math.max(building.door-fx,fx+fw-building.door),103/fh)));
+  ctx.drawImage(shared?common:atlas,x,y,w,h,Math.round(80-center*scale),Math.round(116-h*scale),Math.round(w*scale),Math.round(h*scale));
+  ctx.fillStyle="#674737";
+  ctx.fillRect(134,100,2,21);
+  ctx.fillStyle=flag.value;
+  ctx.fillRect(136,100,11,6);
+  if(state==="paused") {
+    ctx.fillStyle="#f1d4a0";
+    ctx.fillRect(61,102,38,14);
+    ctx.fillStyle="#563a28";
+    ctx.font="11px sans-serif";
+    ctx.fillText("暂歇",69,113);
+  }
+}
+const cards=projectBuildings.map(building=>{
+  const card=document.createElement("article");
+  card.innerHTML='<h2></h2><div class="plots"><figure><canvas width="160" height="140"></canvas><figcaption></figcaption></figure><figure><canvas width="160" height="140"></canvas><figcaption>竣工</figcaption></figure></div>';
+  card.querySelector("h2").textContent=building.name;
+  gallery.append(card);
+  return {building,card};
+});
+function render(){
+  for(const {building,card} of cards){
+    const [left,right]=card.querySelectorAll("canvas");
+    card.querySelector("figcaption").textContent=phase.selectedOptions[0].textContent;
+    draw(left,building,phase.value);
+    draw(right,building,"finished");
+  }
+}
+Promise.all([atlas.decode(),common.decode()]).then(()=>{
+  phase.addEventListener("change",render);
+  flag.addEventListener("change",render);
+  render();
+}).catch(()=>{gallery.textContent="素材加载失败。";});
+</script>
+</html>
