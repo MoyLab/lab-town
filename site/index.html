@@ -111,7 +111,7 @@ document.querySelector("#farm").onclick=()=>{
   y=map.clientHeight*.54-531*scale;
   draw();
 };
-document.querySelector("#share-resource").addEventListener("click",()=>document.querySelector("#farm").click());
+document.querySelector("#share-resource")?.addEventListener("click",()=>document.querySelector("#farm").click());
 document.querySelector("#orchard").onclick=()=>{
   scale=Math.max(fit,Math.min(map.clientWidth/870,map.clientHeight/385));
   x=map.clientWidth/2-920*scale;
@@ -119,7 +119,7 @@ document.querySelector("#orchard").onclick=()=>{
   draw();
 };
 for(const kind of ["paper","patent"]) {
-  document.querySelector("#harvest-"+kind).addEventListener("click",()=>document.querySelector("#orchard").click());
+  document.querySelector("#harvest-"+kind)?.addEventListener("click",()=>document.querySelector("#orchard").click());
 }
 map.addEventListener("town-plan-view",event=>event.detail==="current"?focusMap(736):reset());
 map.addEventListener("town-coffee-view",()=>{
