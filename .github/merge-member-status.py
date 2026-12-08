@@ -1,0 +1,98 @@
+"""Merge an eligible status-only PR using the trusted base checkout."""
+import base64
+from datetime import datetime, timedelta, timezone
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+KINDS = {"study", "writing", "project", "travel"}
+
+
+def api(path, payload=None):
+    command = ["gh", "api", path]
+    if payload is not None:
+        command += ["--method", "PUT", "--input", "-"]
+    result = subprocess.run(
+        command, input=json.dumps(payload) if payload is not None else None,
+        text=True, check=True, capture_output=True,
+    )
+    return json.loads(result.stdout)
+
+
+def validate(raw, now):
+    data = json.loads(raw)
+    if not isinstance(data, dict) or set(data) != {"activities"}:
+        raise ValueError("Expected an activities object.")
+    activities = data["activities"]
+    if not isinstance(activities, list) or len(activities) > len(KINDS):
+        raise ValueError("Invalid activity list.")
+    seen = set()
+    for item in activities:
+        if not isinstance(item, dict) or set(item) != {"kind", "expiresAt"}:
+            raise ValueError("Each activity requires kind and expiresAt.")
+        kind, expires = item["kind"], item["expiresAt"]
+        if not isinstance(kind, str) or kind not in KINDS or kind in seen:
+            raise ValueError("Unknown or duplicate activity.")
+        if not isinstance(expires, str) or not re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", expires
+        ):
+            raise ValueError("Use a UTC timestamp ending in Z.")
+        if datetime.fromisoformat(expires) > now + timedelta(days=30):
+            raise ValueError("Activity expires more than 30 days from now.")
+        seen.add(kind)
+
+
+def main():
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    pr = event["pull_request"]
+    repo = os.environ["GITHUB_REPOSITORY"]
+    root = f"repos/{repo}"
+    roster = json.loads(Path("site/member-status/roster.json").read_text())
+    member = roster.get(str(pr["user"]["id"]))
+    if pr["changed_files"] != 1:
+        print("Only single-file status PRs are eligible.")
+        return
+    endpoint = f"{root}/pulls/{pr['number']}"
+    head = pr["head"]["sha"]
+    base = pr["base"]["sha"]
+    files = api(f"{root}/compare/{base}...{head}?per_page=1")["files"]
+    if not any(f["filename"].startswith("site/member-status/") for f in files):
+        return
+    if not member or not re.fullmatch(r"[a-z0-9-]+", member["role"]):
+        raise ValueError("PR author is not enrolled for status updates.")
+    expected = f"site/member-status/{member['role']}.json"
+    if len(files) != 1 or files[0]["filename"] != expected or files[0]["status"] not in {"added", "modified"}:
+        raise ValueError("PR must only add or update the author's status file.")
+    permission = api(f"{root}/collaborators/{pr['user']['login']}/permission")
+    if permission["permission"] not in {"write", "maintain", "admin"}:
+        raise ValueError("PR author must have repository write access.")
+    commit = api(f"{root}/git/commits/{head}")
+    tree = api(f"{root}/git/trees/{commit['tree']['sha']}?recursive=1")
+    entries = [entry for entry in tree["tree"] if entry["path"] == expected]
+    if tree["truncated"] or len(entries) != 1 or entries[0]["mode"] != "100644":
+        raise ValueError("Status must be a regular data file.")
+    blob = api(f"{root}/git/blobs/{entries[0]['sha']}")
+    if blob["size"] > 4096 or blob["encoding"] != "base64":
+        raise ValueError("Invalid status blob.")
+    validate(base64.b64decode(blob["content"]), datetime.now(timezone.utc))
+
+    # Reject metadata from a different head and detect changes since validation.
+    current = api(endpoint)
+    if current["head"]["sha"] != pr["head"]["sha"] or current["base"]["sha"] != pr["base"]["sha"]:
+        raise ValueError("PR or base changed during validation. Rerun against the current PR.")
+    if current["draft"] or current["base"]["ref"] != "main" or current["changed_files"] != 1:
+        raise ValueError("PR is no longer eligible.")
+    result = api(f"{endpoint}/merge", {"sha": pr["head"]["sha"], "merge_method": "squash"})
+    if not result["merged"]:
+        raise ValueError("GitHub did not merge the PR.")
+    # Pushes made with GITHUB_TOKEN do not trigger the Pages push workflow.
+    subprocess.run(["gh", "workflow", "run", "pages.yml", "--ref", "main"], check=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(error.stderr or str(error)) from None

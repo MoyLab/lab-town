@@ -601,6 +601,9 @@ function render() {
   }
   const layers=sceneryLayers.concat(positions.map(({member,pose})=>
     sceneryLayer(pose.y,()=>drawMember(member,pose,seconds))));
+  for (const {member, pose} of publishedMemberPoses()) {
+    layers.push(sceneryLayer(pose.y, () => drawPublishedMember(member, pose, seconds)));
+  }
   layers.push(...editorLayers());
   if(planView==="finished") for(const plot of townPlots) layers.push(sceneryLayer(plot.y,()=>drawPlot(plot,"finished")));
   layers.sort((a,b)=>a.y-b.y);
@@ -648,6 +651,7 @@ Promise.all([terrain.decode(),objects.decode(),statusIcons.decode(),memberSprite
   installFarm();
   installMapEditor();
   render();
+  loadPublishedMembers().then(render);
   planSelector.addEventListener("change",()=>{
     planView=planSelector.value;
     expandButton.disabled=planView!=="current" || expansion===2;
