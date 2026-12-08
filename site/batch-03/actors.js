@@ -14,21 +14,6 @@ const iconFrames = [
 ];
 
 // Locations are feet positions in 16 px map units. Action points also specify the pause duration.
-const members = [
-  {sprite:0, icons:[0,1,2], route:[
-    [43,10.1,"blueprint",3],[43,13],[47,15],[51,14],[51,12.1,"hammer",3],
-    [51,14],[47,15],[47,20],[40,20],[40,18.1,"paper",3],
-    [40,20],[47,20],[47,15],[43,13]
-  ]},
-  {sprite:1, icons:[3], route:[
-    [21.25,18.05,"book",5],[21.25,19.2],[22.75,19.2,"notes",3],[21.25,19.2]
-  ]},
-  {sprite:2, icons:[0,4], route:[
-    [44.35,10.65,"box",3],[44.35,12.15],[45,14,"chat",3],[44.35,12.15]
-  ]},
-  {sprite:3, icons:[6], travel:true},
-];
-
 function routePosition(route, time) {
   const legs = route.map((point,i) => {
     const next=route[(i+1)%route.length];

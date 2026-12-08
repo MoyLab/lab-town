@@ -23,25 +23,26 @@ canvas{image-rendering:pixelated;display:block;user-select:none}
 <header>
   <h1>实验室小镇</h1>
   <div class="controls" aria-label="地图操作">
-    <button type="button" id="editor-toggle" aria-pressed="false">地图编辑</button>
+    <button type="button" id="editor-toggle" aria-pressed="false">地图编辑</button><!-- local-demo -->
     <button type="button" id="out" aria-label="缩小">−</button>
     <button type="button" id="in" aria-label="放大">＋</button>
     <button type="button" id="reset">全览</button>
     <button type="button" id="center">回到中心</button>
     <button type="button" id="orchard">果园</button>
     <button type="button" id="farm">资源农田</button>
-    <select id="resource-type" aria-label="示例资源类型"></select>
-    <button type="button" id="share-resource">分享示例资源</button>
-    <button type="button" id="coffee-preview" aria-pressed="false">演示领咖啡</button>
-    <button type="button" id="harvest-paper">登记示例论文</button>
-    <button type="button" id="harvest-patent">登记示例专利</button>
-    <button type="button" id="expand">演示扩建</button>
-    <select id="town-plan" aria-label="小镇规划视图"><option value="current">现在的小镇</option><option value="plots">30 地块编号</option><option value="finished">全部建成</option></select>
-    <select id="destination" aria-label="差旅地标"><option value="6">自由女神像</option><option value="7">埃菲尔铁塔</option><option value="8">东方明珠</option><option value="9">东京塔</option><option value="10">悉尼歌剧院</option><option value="5">行李箱</option></select>
-    <button type="button" id="celebrate" aria-pressed="false">预览竣工</button>
+    <select id="resource-type" aria-label="示例资源类型"></select><!-- local-demo -->
+    <button type="button" id="share-resource">分享示例资源</button><!-- local-demo -->
+    <button type="button" id="coffee-preview" aria-pressed="false">演示领咖啡</button><!-- local-demo -->
+    <button type="button" id="harvest-paper">登记示例论文</button><!-- local-demo -->
+    <button type="button" id="harvest-patent">登记示例专利</button><!-- local-demo -->
+    <button type="button" id="expand">演示扩建</button><!-- local-demo -->
+    <select id="town-plan" aria-label="小镇规划视图"><option value="current">现在的小镇</option><option value="plots">30 地块编号</option><option value="finished">全部建成</option></select><!-- local-demo -->
+    <select id="destination" aria-label="差旅地标"><option value="6">自由女神像</option><option value="7">埃菲尔铁塔</option><option value="8">东方明珠</option><option value="9">东京塔</option><option value="10">悉尼歌剧院</option><option value="5">行李箱</option></select><!-- local-demo -->
+    <button type="button" id="celebrate" aria-pressed="false">预览竣工</button><!-- local-demo -->
     <button type="button" id="motion" aria-pressed="false">暂停动画</button>
   </div>
 </header>
+<!-- local-demo-start -->
 <section id="editor-panel" hidden aria-label="地图编辑工具">
   <select id="editor-asset" aria-label="可放置的素材"></select>
   <button type="button" id="editor-pan">拖动地图</button>
@@ -53,6 +54,7 @@ canvas{image-rendering:pixelated;display:block;user-select:none}
   <button type="button" id="editor-export">导出布局</button>
   <span id="editor-status" role="status"></span>
 </section>
+<!-- local-demo-end -->
 <main tabindex="0" aria-label="小镇地图，可拖动或用方向键移动">
   <div id="farm-status" role="status" aria-live="polite"></div>
   <div id="orchard-status" role="status" aria-live="polite"></div>
@@ -170,6 +172,7 @@ resetView();
 <script src="town-coffee.js"></script>
 <script src="town-farm.js"></script>
 <script src="town-layout-default.js"></script>
+<script src="town-demo.js"></script><!-- local-demo -->
 <script src="town-editor.js"></script>
 <script src="member-status.js"></script>
 <script src="town-map.js"></script>

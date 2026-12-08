@@ -23,14 +23,6 @@ const orchardExtensionPaths = [
   [[69,55+orchardShiftY],[69,70+orchardShiftY]],
 ];
 const orchardResults = new Map();
-const orchardWriters = [
-  {sprite:1,icons:[],writing:true,orchard:true,route:[
-    [19,55,"water",3],[24,55],[29,55,"water",3],[34.5,55],[34.5,60],[29,60,"water",3],[19,60],[16,60],[16,65],[19,65,"water",3],[16,65],[16,70],[24,70,"water",3],[16,70],[16,55],[61,55,"water",3],[69,55],[69,60],[66,60,"water",3],[69,60],[69,70],[61,70,"water",3],[69,70],[69,55],[16,55],
-  ]},
-  {sprite:2,icons:[],writing:true,orchard:true,route:[
-    [39,60,"water",3],[44,60],[49,60,"water",3],[52,60],[52,70],[44,70,"water",3],[52,70],[52,65],[44,65,"water",3],[52,65],[52,55],[49,55],[44,55,"water",3],[39,55],[34.5,55],[34.5,60],
-  ]},
-].map(writer=>({...writer,route:writer.route.map(([x,y,...action])=>[x,y+orchardShiftY,...action])}));
 function drawOrchardTree(tree) {
   const {x,y,kind,id}=tree;
   const [sx,sy,sw,sh]=orchardFrames[kind];
@@ -70,6 +62,7 @@ function drawOrchardTree(tree) {
 function installOrchard() {
   const nav=document.querySelector("#orchard-links");
   for(const tree of orchardTrees) sceneryLayers.push(sceneryLayer(tree.y,()=>drawOrchardTree(tree)));
+  if (typeof townDemo === "undefined") return;
   for(const kind of ["paper","patent"]) {
     const capacity=orchardTrees.filter(tree=>tree.kind===kind).length;
     const button=document.querySelector("#harvest-"+kind);
