@@ -5,7 +5,7 @@ description: 根据成员主动告诉 Agent 的信息更新小镇角色状态，
 
 # 手动更新状态
 
-1. 用 `gh api user --jq .id` 核对当前 GitHub 账号，查找 `site/member-status/roster.json` 中的绑定。使用绑定的 `role`，成员缺少绑定时联系维护者。
+1. 执行[角色前置检查](../../../docs/town-skill-data.md#角色前置检查)。尚未入驻时引导[创建角色](../create-character/SKILL.md)，暂存用户希望公开的状态和截止时间，等绑定生效后再继续。
 2. 从最新的 `main` 创建分支。只改 `site/member-status/<role>.json`。文件形如 `{"activities":[{"kind":"writing","expiresAt":"2026-12-08T15:59:59Z"}]}`。允许的类型为 `study`、`writing`、`project` 和 `travel`，每种最多一项。
 3. 按成员语境解析截止时间，默认北京时间，文件写 UTC。到期时间最长为 30 天。保留其他有效活动。结束某项时删除该项，清空时写 `{"activities":[]}`。差旅只公开通用行李箱。文件只包含活动类型和有效期。
 4. 用户明确要求更新公开地图时，以成员身份提交一个指向 `main` 的非草稿 PR。只包含个人状态文件，标题和正文使用通用描述。检查 `Merge member status` 和 `Publish town` 的结果，再向用户报告是否发布成功。
