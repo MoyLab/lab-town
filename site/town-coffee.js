@@ -4,9 +4,6 @@ const coffeeShop={x:20.6,y:26.2,frame:[152,95,1099,976]};
 const coffeeHours=new Intl.DateTimeFormat("en-GB",{
   timeZone:"Asia/Shanghai",weekday:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23",
 });
-const labTeacher={sprite:3,icons:[],teacher:true,travel:false,route:[
-  [29,14.2,"notes",5],[29,17],[31.5,19,"chat",4],[29,17],
-]};
 let coffeePreviewStart=null;
 let coffeeElapsed=null;
 
@@ -46,7 +43,7 @@ function drawCoffeeShop() {
 function installCoffee() {
   sceneryLayers.push(sceneryLayer(coffeeShop.y,drawCoffeeShop));
   const button=document.querySelector("#coffee-preview");
-  button.addEventListener("click",()=>{
+  button?.addEventListener("click",()=>{
     coffeePreviewStart=coffeePreviewStart===null?seconds:null;
     button.textContent=coffeePreviewStart===null?"演示领咖啡":"结束咖啡演示";
     button.setAttribute("aria-pressed",String(coffeePreviewStart!==null));

@@ -11,7 +11,7 @@ const editorPalette={
 let editorEdits=structuredClone(defaultTownLayout.edits);
 let editorAdded=structuredClone(defaultTownLayout.added);
 try {
-  const stored=JSON.parse(localStorage.getItem(editorKey)||"null");
+  const stored=typeof townDemo !== "undefined" && JSON.parse(localStorage.getItem(editorKey)||"null");
   if(stored) {
     editorEdits=stored.edits||{};
     editorAdded=stored.added||[];

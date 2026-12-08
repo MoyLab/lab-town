@@ -1,4 +1,5 @@
 const town = document.querySelector("canvas");
+const isTownDemo = typeof townDemo !== "undefined";
 const ctx = town.getContext("2d");
 const tileSize = 16;
 const terrain = new Image();
@@ -94,8 +95,7 @@ const roads = [
   [[29,13],[29,18],[31,20],[31,23],[28.5,27],[28.5,34],[30,35]],
   [[21.25,17],[21.25,20]],
   [[40,17],[40,20]],
-  [[43,9],[43,13],[47,15],[47,20]],
-  [[51,11],[51,14],[47,15]],
+  ...(isTownDemo ? [[[43,9],[43,13],[47,15],[47,20]],[[51,11],[51,14],[47,15]]] : []),
   [[47,20],[47,23],[48.2,25]],
   [[28.5,27],[26,29],[22,31]],
   [[30,35],[30,46]],
@@ -269,7 +269,7 @@ function sceneryLayer(y, draw) {
   return {y,draw};
 }
 const projectSite=sites.find(site=>site.completion);
-const traveler=members.find(member=>member.travel);
+const traveler=isTownDemo ? members.find(member=>member.travel) : null;
 let completed=false;
 let celebrationStart=0;
 const ripples=[];
@@ -378,6 +378,10 @@ function drawCompletion() {
   }
 }
 function drawRide(ride) {
+  if (!traveler) {
+    drawSite(ride);
+    return;
+  }
   const sway=Math.sin(seconds*4)*.13;
   const [sx,sy,sw,sh]=spriteBounds[ride.sprite];
   const size=Math.min(ride.w*tileSize/sw,ride.h*tileSize/sh);
@@ -590,8 +594,8 @@ function render() {
   drawRipples();
   drawFarmSoil();
   const previewElapsed=coffeePreviewStart===null?null:(seconds-coffeePreviewStart)*2;
-  const elapsed=previewElapsed===null?coffeeWindow(new Date(),labTeacher):previewElapsed;
-  const visitors=[...members.filter(member=>!member.travel),...orchardWriters,labTeacher];
+  const elapsed=isTownDemo && previewElapsed===null?coffeeWindow(new Date(),labTeacher):previewElapsed;
+  const visitors=isTownDemo ? [...members.filter(member=>!member.travel),...orchardWriters,labTeacher] : [];
   const positions=visitors.filter(member=>!member.travel).map((member,index)=>({
     member,pose:coffeePose(member,routePosition(member.route,seconds),index,elapsed),
   }));
@@ -636,6 +640,7 @@ Promise.all([terrain.decode(),objects.decode(),statusIcons.decode(),memberSprite
     drawProp(prop);
   },original.index===23?3.5:2,original.index===23?3.5:1.8);
   for(const [index,original] of sites.entries()) {
+    if (!isTownDemo && (original.completion || original.sprite===8)) continue;
     const draw=site=>{
     if(planView!=="current" && (site.completion || site.sprite===8)) return;
     if(site.travel) drawRide(site);
@@ -648,18 +653,20 @@ Promise.all([terrain.decode(),objects.decode(),statusIcons.decode(),memberSprite
   installToolBuildings();
   installOrchard();
   installCoffee();
-  installFarm();
-  installMapEditor();
+  if (isTownDemo) {
+    installFarm();
+    installMapEditor();
+  }
   render();
   loadPublishedMembers().then(render);
-  planSelector.addEventListener("change",()=>{
+  planSelector?.addEventListener("change",()=>{
     planView=planSelector.value;
     expandButton.disabled=planView!=="current" || expansion===2;
     town.closest("main").dispatchEvent(new CustomEvent("town-plan-view",{detail:planView}));
     render();
   });
   let noticeTimer;
-  expandButton.addEventListener("click",()=>{
+  expandButton?.addEventListener("click",()=>{
     if(expansion>=2 || planView!=="current") return;
     expansion++;
     expansionAt=seconds;
@@ -673,14 +680,14 @@ Promise.all([terrain.decode(),objects.decode(),statusIcons.decode(),memberSprite
     render();
   });
   motion.addEventListener("click",()=>{paused=!paused;setMotion();});
-  finishedButton.addEventListener("click",()=>{
+  finishedButton?.addEventListener("click",()=>{
     completed=!completed;
     celebrationStart=seconds;
     finishedButton.textContent=completed?"恢复施工":"预览竣工";
     finishedButton.setAttribute("aria-pressed",String(completed));
     render();
   });
-  destination.addEventListener("change",()=>{traveler.icons[0]=Number(destination.value);render();});
+  destination?.addEventListener("change",()=>{traveler.icons[0]=Number(destination.value);render();});
   setMotion();
 }).catch(()=>{
   ctx.fillStyle="#fff";
