@@ -270,6 +270,7 @@ function sceneryLayer(y, draw) {
 }
 const projectSite=sites.find(site=>site.completion);
 const traveler=isTownDemo ? members.find(member=>member.travel) : null;
+const publicRides=isTownDemo ? [] : sites.filter(site=>[4,5,6].includes(site.sprite));
 let completed=false;
 let celebrationStart=0;
 const ripples=[];
@@ -377,8 +378,8 @@ function drawCompletion() {
       Math.round(y-43+t*(9+i%4)),2+(i%2),2);
   }
 }
-function drawRide(ride) {
-  if (!traveler) {
+function drawRide(ride, passenger = traveler) {
+  if (!passenger) {
     drawSite(ride);
     return;
   }
@@ -398,9 +399,10 @@ function drawRide(ride) {
   ctx.translate(-x,-pivot);
   ctx.drawImage(objects,sx,sy,sw,cut,left,y-h,w,top+1);
   const seatY=y-h+14;
-  drawMember(traveler,{x:ride.x+.15,y:seatY/16,direction:"down"},seconds);
+  drawMember(passenger,{x:ride.x+.15,y:seatY/16,direction:"down"},seconds);
   ctx.restore();
-  drawTravelStatus(traveler,x,seatY-7,seconds);
+  drawTravelStatus(passenger,x,seatY-7,seconds);
+  if (!isTownDemo) drawMemberName(passenger.name, x, y+11);
 
 }
 
@@ -605,8 +607,13 @@ function render() {
   }
   const layers=sceneryLayers.concat(positions.map(({member,pose})=>
     sceneryLayer(pose.y,()=>drawMember(member,pose,seconds))));
-  for (const {member, pose} of publishedMemberPoses()) {
-    layers.push(sceneryLayer(pose.y, () => drawPublishedMember(member, pose, seconds)));
+  const seats=[];
+  for (const {member, pose, rideIndex} of publishedMemberPoses(seconds, publicRides.length)) {
+    if (pose) layers.push(sceneryLayer(pose.y, () => drawPublishedMember(member, pose, seconds)));
+    else seats[rideIndex]=member;
+  }
+  for (const [index, ride] of publicRides.entries()) {
+    layers.push(sceneryLayer(ride.y, () => drawRide(ride, seats[index])));
   }
   layers.push(...editorLayers());
   if(planView==="finished") for(const plot of townPlots) layers.push(sceneryLayer(plot.y,()=>drawPlot(plot,"finished")));
@@ -640,7 +647,7 @@ Promise.all([terrain.decode(),objects.decode(),statusIcons.decode(),memberSprite
     drawProp(prop);
   },original.index===23?3.5:2,original.index===23?3.5:1.8);
   for(const [index,original] of sites.entries()) {
-    if (!isTownDemo && (original.completion || original.sprite===8)) continue;
+    if (!isTownDemo && (original.completion || original.sprite===8 || publicRides.includes(original))) continue;
     const draw=site=>{
     if(planView!=="current" && (site.completion || site.sprite===8)) return;
     if(site.travel) drawRide(site);
