@@ -5,7 +5,6 @@ const coffeeHours=new Intl.DateTimeFormat("en-GB",{
   timeZone:"Asia/Shanghai",weekday:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23",
 });
 let coffeePreviewStart=null;
-let coffeeElapsed=null;
 
 function coffeeWindow(now,teacher) {
   if(!teacher || teacher.travel) return null;
@@ -16,7 +15,7 @@ function coffeeWindow(now,teacher) {
 function coffeePose(member,pose,index,elapsed) {
   if(elapsed===null || member.teacher || member.travel) return pose;
   const pickup=8+index*6;
-  if(elapsed<pickup+6 && elapsed<50) {
+  if(elapsed<pickup+6) {
     const progress=Math.max(0,Math.min(1,(elapsed-(pickup-5))/5));
     const x=coffeeShop.x+(index%2===0?-.45:.45);
     if(elapsed<pickup-5) return {...pose};

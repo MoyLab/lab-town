@@ -11,8 +11,8 @@ async function loadPublishedMembers() {
     const members = await Promise.all(Object.values(roster).map(async member => {
       try {
         const response = await fetch(`member-status/${member.role}.json`, {cache: "no-cache"});
-        if (!response.ok) return null;
-        const {activities} = await response.json();
+        if (!response.ok && response.status !== 404) return null;
+        const {activities} = response.ok ? await response.json() : {activities: []};
         return {...member, activities: activities.map(activity => ({
           kind: activity.kind, expiresAt: Date.parse(activity.expiresAt),
         }))};
@@ -27,21 +27,30 @@ async function loadPublishedMembers() {
   }
 }
 
-function publishedMemberPoses() {
-  const now = Date.now();
-  return publishedMembers.flatMap((member, index) => {
-    const kinds = member.activities.filter(activity => activity.expiresAt > now)
+function publishedMemberPoses(now = new Date()) {
+  const activeMembers = publishedMembers.map(member => {
+    const kinds = member.activities.filter(activity => activity.expiresAt > now.getTime())
       .map(activity => activity.kind);
-    if (!kinds.length) return [];
+    return {member, kinds, teacher: member.memberType === "teacher"};
+  });
+  const availableTeacher = activeMembers.find(({teacher, kinds}) => teacher && !kinds.includes("travel"));
+  const coffeeElapsed = coffeeWindow(now, availableTeacher);
+  let coffeeIndex = 0;
+  return activeMembers.flatMap(({member, kinds, teacher}, index) => {
+    const enrolled = teacher || member.memberType === "student";
+    if (!enrolled && !kinds.length) return [];
     const traveling = kinds.includes("travel");
-    const icons = kinds.filter(kind => Object.hasOwn(activityIcons, kind))
+    const icons = (traveling ? ["travel"] : kinds).filter(kind => Object.hasOwn(activityIcons, kind))
       .map(kind => activityIcons[kind]);
     const pose = {
       x: (traveling ? 46 : 25) + (index % 5) * 1.5,
       y: (traveling ? 28.3 : 22) + Math.floor(index / 5) * 1.4,
       direction: "down",
     };
-    return [{member: {...member, icons, writing: kinds.includes("writing")}, pose}];
+    const character = {...member, teacher, icons, writing: !traveling && kinds.includes("writing")};
+    const canGetCoffee = enrolled && !teacher && !traveling && coffeeElapsed !== null;
+    return [{member: character, pose: canGetCoffee
+      ? coffeePose(character, pose, coffeeIndex++, coffeeElapsed) : pose}];
   });
 }
 
