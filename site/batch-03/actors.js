@@ -125,11 +125,16 @@ function drawMember(member,pose,time) {
     pixels("#8c6941",2,2,13,3);
     pixels("#d6ab69",4,-1,9,3);
   }
-  if(member.writing && !member.teacher && !member.travel) {
-    ctx.drawImage(seedlingIcon,387,367,559,531,x-7,y-height-19,14,14);
-  }
   if(!member.travel) {
-    member.icons.forEach((icon,i)=>statusIcon(icon,x+(i-(member.icons.length-1)/2)*14,y-height-9,14));
+    const writing=member.writing && !member.teacher;
+    const count=member.icons.length+Number(writing);
+    const size=14, spacing=18;
+    const firstX=x-(count-1)*spacing/2;
+    const iconY=y-height-10;
+    if(writing) {
+      ctx.drawImage(seedlingIcon,387,367,559,531,firstX-size/2,iconY-size/2,size,size);
+    }
+    member.icons.forEach((icon,i)=>statusIcon(icon,firstX+(i+Number(writing))*spacing,iconY,size));
   }
 }
 
