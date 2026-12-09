@@ -1,10 +1,14 @@
 """Prepare the public map without the local demo entry points."""
 from pathlib import Path
+import json
 import shutil
 import sys
 
+from town_catalog import validate_catalog
+
 
 def build(source, destination):
+    catalog = validate_catalog((source / "town-catalog.json").read_text(encoding="utf-8"))
     shutil.copytree(
         source, destination,
         ignore=shutil.ignore_patterns("town-demo.js", "preview.html", "orchard-result.html"),
@@ -22,6 +26,8 @@ def build(source, destination):
     if in_demo_section:
         raise ValueError("Unclosed local demo section")
     index.write_text("".join(public_lines), encoding="utf-8")
+    public_catalog = {group: [record for record in records if record["visible"]] for group, records in catalog.items()}
+    (destination / "town-catalog.json").write_text(json.dumps(public_catalog, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

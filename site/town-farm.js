@@ -81,6 +81,22 @@ function drawFarmCrop(column,bed,row) {
   ctx.drawImage(farmArt,sx,sy,sw,sh,-Math.floor(width/2),-height,width,height);
   ctx.restore();
 }
+
+function installPublishedResources(resources) {
+  const links = document.querySelector("#resource-links");
+  for (const [column, [category]] of cropTypes.entries()) {
+    const records = resources.filter(resource => resource.category === category).sort((a, b) => a.id.localeCompare(b.id));
+    for (const [index, resource] of records.slice(0, cropCapacity).entries()) {
+      const bed = cropBeds[index % bedsPerCrop][column];
+      const slot = Math.floor(index / bedsPerCrop);
+      const [dx, dy] = cropSlots[slot];
+      const x = Math.round(bed.x * 16) + dx;
+      const y = Math.round(bed.y * 16) + dy;
+      sceneryLayers.push(sceneryLayer(y / 16, () => drawFarmCrop(column, bed, slot)));
+      addTownLink(links, resource.name, resource.url, x - 6, y - 15, 12, 15);
+    }
+  }
+}
 function installFarm() {
   const select=document.querySelector("#resource-type");
   const button=document.querySelector("#share-resource");

@@ -265,6 +265,7 @@ fixedMap.height=town.height;
 const finishedButton=document.querySelector("#celebrate");
 const destination=document.querySelector("#destination");
 const sceneryLayers = [];
+const publishedProjectPaths = [];
 function sceneryLayer(y, draw) {
   return {y,draw};
 }
@@ -347,6 +348,31 @@ function installToolBuildings() {
     sign.textContent=site.name;
     link.append(sign);
     links.append(link);
+  }
+}
+
+function installPublishedProjects(projects) {
+  const links = document.querySelector("#project-links");
+  for (const project of projects) {
+    const plot = townPlots.find(plot => plot.id === project.plotId);
+    const approach = projectApproaches[project.plotId];
+    if (!plot || !approach) continue;
+    const [doorX, doorY] = approach.at(-1);
+    const action = project.stage === "construction" ? "hammer" : "paper";
+    publishedProjectRoutes.set(project.id, {approach: [[33,20], ...approach], stops: [[doorX, doorY, action, 5]]});
+    publishedProjectPaths.push([[33,20], ...approach]);
+
+    const building = projectBuildings[project.building];
+    const [sx, sy, sw, sh] = building.frames[project.stage === "finished" ? 1 : 0];
+    const scale = Math.min(98 / sw, 96 / sh);
+    const width = Math.round(sw * scale), height = Math.round(sh * scale);
+    const x = Math.round(plot.x * tileSize - (building.door - sx) * scale);
+    const y = Math.round(plot.y * tileSize - height);
+    sceneryLayers.push(sceneryLayer(plot.y, () => {
+      ctx.drawImage(projectAtlas, sx, sy, sw, sh, x, y, width, height);
+      drawMemberName(project.name, plot.x * tileSize, plot.y * tileSize + 10);
+    }));
+    if (project.url) addTownLink(links, project.name, project.url, x, y, width, height);
   }
 }
 function drawCompletion() {
@@ -455,7 +481,7 @@ function pathSections(paths) {
 function activeRoads(right,left) {
   if(planView==="finished") return {stone:[...roads,...orchardExtensionPaths,...planRoads,...districtRoads("right"),...districtRoads("left")],dirt:[]};
   return {
-    stone:[...orchardExtensionPaths,...(completed && planView==="current"?[completionRoad]:[])],
+    stone:[...orchardExtensionPaths,...publishedProjectPaths,...(completed && planView==="current"?[completionRoad]:[])],
     dirt:[...(right?districtRoads("right"):[]),...(left?districtRoads("left"):[]),
       ...(planView==="plots"?planRoads:[])],
   };
@@ -634,7 +660,7 @@ function setMotion() {
   previousFrame=undefined;
   if(!paused) frameId=requestAnimationFrame(animate);
 }
-Promise.all([terrain.decode(),objects.decode(),statusIcons.decode(),memberSprites.decode(),extraLandmarks.decode(),projectAtlas.decode(),orchardArt.decode(),seedlingIcon.decode(),coffeeArt.decode(),farmArt.decode()]).then(()=>{
+Promise.all([loadTownCatalog(),terrain.decode(),objects.decode(),statusIcons.decode(),memberSprites.decode(),extraLandmarks.decode(),projectAtlas.decode(),orchardArt.decode(),seedlingIcon.decode(),coffeeArt.decode(),farmArt.decode()]).then(([{projects, outputs, resources}])=>{
   ctx.imageSmoothingEnabled=false;
   paintGround();
   fixedMap.getContext("2d").drawImage(town,0,0,centralWidth,town.height,0,0,centralWidth,town.height);
@@ -658,7 +684,9 @@ Promise.all([terrain.decode(),objects.decode(),statusIcons.decode(),memberSprite
     else editorAttach("site-"+index,original,draw,original.w,original.h);
   }
   installToolBuildings();
-  installOrchard();
+  installPublishedProjects(projects);
+  installOrchard(outputs);
+  installPublishedResources(resources);
   installCoffee();
   if (isTownDemo) {
     installFarm();

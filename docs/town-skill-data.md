@@ -1,18 +1,36 @@
 # 小镇 Skill 数据约定
 
-示例地图同时支持成员公开活动状态。手动状态的正式入口是 `site/member-status/`。其余条目用于后续接入设计。提交真实成员记录前先核对仓库是否已有相应入口。
+正式仓库为 `MoyLab/lab-town`，站点为 [MoyLab 实验室小镇](https://moylab.github.io/lab-town/)。活动通过 `site/member-status/` 发布，项目、成果和资源通过 `site/town-catalog.json` 发布。城市地标登记仍待接入。
 
-| 建议路径 | 公开字段 |
+| 数据入口 | 公开字段 |
 |---|---|
 | site/member-status/roster.json | GitHub 用户 ID、角色 ID、公开显示名称、成员身份、预设角色编号和可选自定义形象开关，由维护者审核 |
 | site/member-characters/<角色ID>.png | 可公开的透明自定义角色图集 |
-| site/member-status/<角色ID>.json | 活动类型和 UTC 到期时间 |
-| data/outputs/<成果ID>.json | 论文或专利、标题、稳定编号、树位、公开目标、可选 PDF 引用、展示开关 |
-| data/landmarks/<城市代号>.json | 获准公开的城市名和地标素材路径 |
+| site/member-status/<角色ID>.json | 活动类型、UTC 到期时间，项目活动可引用项目 ID |
+| site/town-catalog.json | 经过维护者审核的项目、论文、专利与资源 |
+| 城市地标（待接入） | 拟在授权后公开城市名和地标，当前地图只读取通用差旅状态 |
 
-成员的检测开关、调度偏好及定位原始结果存于成员设备。公开差旅字段只包含启用状态、有效期和经授权的城市及地标。公开提交中的个人资料、状态和成果均应获得相应公开授权。
+成员的检测开关、调度偏好及定位原始结果存于成员设备。当前公开差旅仅使用 `travel` 和有效期。公开提交中的个人资料、状态、链接、成果和素材均应获得相应公开授权。
 
-从 PR 作者的 GitHub 用户 ID 核对成员资格和文件归属。当前使用个人仓库，由维护者管理授权名单。导入数据的作者自填字段只用于展示。代码、身份绑定及新素材遵循维护者审核。校验应检查字段、到期时间、跨文件引用、唯一编号、树位和修改范围。
+从 PR 作者的 GitHub 数字用户 ID 核对成员资格和文件归属。MoyLab 组织管理仓库权限，维护者审核角色登记、目录数据、代码和素材。导入数据的作者自填字段只用于展示。
+
+## 项目、成果和资源目录
+
+`site/town-catalog.json` 含 `projects`、`outputs`、`resources` 三组数组。没有获准公开的记录时使用空数组。每条记录使用组内唯一且稳定的 `id`（小写字母、数字和连字符）及布尔值 `visible`。链接字段使用公开 HTTPS 地址，禁止填写带凭据的链接。以下示例仅用于本地测试。
+
+| 组 | 除 `id`、`visible` 外的字段 | 地图规则 |
+|---|---|---|
+| `projects` | `name`、`plotId`、`building`、`stage`，可选 `url` | `C01`–`C10` 为当前可用地块。可见项目不能共用地块。`building` 取图集的 `0`–`4`，`stage` 为 `construction` 或 `finished`。成员活动可引用项目 ID，项目隐藏后回退到通用项目路线。 |
+| `outputs` | `title`、`kind`、`identifier`、`treeId`、`url` | `paper` 使用裸 DOI 及 `paper-1`–`paper-24`。`patent` 使用带国家或地区前缀的专利编号及 `patent-1`–`patent-12`。编号不区分大小写，树位即使隐藏也保留。 |
+| `resources` | `name`、`category`、`url` | `news`、`paper`、`data`、`tool`、`quota` 对应五类作物。每类最多展示六条，按 ID 排列，URL 不可重复。额度类仅链接获准公开的说明页，凭据留在私有系统。 |
+
+```json
+{"id":"example-project","name":"测试项目","plotId":"C09","building":1,"stage":"construction","visible":true}
+```
+
+建筑位置由 `site/town-plan.js` 的地块和入口路线决定。地块坐标以 16 像素为一格，图集裁切使用源图像像素。调整地块或建筑素材时，按仓库约定附本地预览，核对道路、入口、点击区域和角色路线。公布资源或成果时，从地图上打开对应作物或树冠核验目标链接。
+
+隐藏一条记录时设 `visible: false`，正式构建会从发布的目录剔除该条记录。撤回不会清除 Git 和 PR 历史。第一版成果仅支持外部公开链接，站内 PDF 上传与撤回流程尚待接入。用 `python .github/build-pages.py <新目录>` 构建并通过 HTTP 预览，目录校验会在 PR 和部署时执行。
 
 ## 角色前置检查
 
@@ -32,4 +50,6 @@
 
 维护者通过 PR 登记 GitHub 数字用户 ID 和角色。成员还需要仓库写权限。工作流读取主分支的登记表，只处理本人的单文件状态 PR，并按经过校验的提交 SHA 合并。GitHub 的分支保护和必需审核仍会约束合并。工作流合并后显式启动 Pages 发布。如果合并成功但发布启动失败，可在 Actions 中手动运行 `Publish town`。
 
-用 HTTP 服务预览包含真实状态的地图，例如从仓库根目录运行 `python -m http.server 8000 --directory site`。状态到期后地图自动停止展示。首批试点登记为仓库所有者，新增成员由维护者登记。
+普通活动填写 `kind` 和 `expiresAt`。只有 `kind: "project"` 可以带 `projectId`，值应指向主分支中已登记的项目。成员可继续使用不带项目引用的通用项目活动。结束全部活动用 `{"activities":[]}`。使用 `codex/member-status/` 临时分支时，合并工作流仅在同仓库源分支仍指向原提交时清理它。
+
+用 HTTP 服务预览包含真实状态的地图，例如从仓库根目录运行 `python -m http.server 8000 --directory site`。状态到期后在下一次地图绘制时停止展示，历史提交仍可能公开访问。

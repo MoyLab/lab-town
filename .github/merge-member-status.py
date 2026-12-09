@@ -23,7 +23,7 @@ def api(path, payload=None):
     return json.loads(result.stdout)
 
 
-def validate(raw, now):
+def validate(raw, now, project_ids=()):
     data = json.loads(raw)
     if not isinstance(data, dict) or set(data) != {"activities"}:
         raise ValueError("Expected an activities object.")
@@ -32,11 +32,13 @@ def validate(raw, now):
         raise ValueError("Invalid activity list.")
     seen = set()
     for item in activities:
-        if not isinstance(item, dict) or set(item) != {"kind", "expiresAt"}:
-            raise ValueError("Each activity requires kind and expiresAt.")
+        if not isinstance(item, dict) or set(item) not in ({"kind", "expiresAt"}, {"kind", "expiresAt", "projectId"}):
+            raise ValueError("Expected kind, expiresAt and an optional projectId.")
         kind, expires = item["kind"], item["expiresAt"]
         if not isinstance(kind, str) or kind not in KINDS or kind in seen:
             raise ValueError("Unknown or duplicate activity.")
+        if "projectId" in item and (kind != "project" or not isinstance(item["projectId"], str) or item["projectId"] not in project_ids):
+            raise ValueError("projectId must refer to a registered project and may only be used with project activities.")
         if not isinstance(expires, str) or not re.fullmatch(
             r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", expires
         ):
@@ -116,7 +118,8 @@ def main():
     blob = api(f"{root}/git/blobs/{entries[0]['sha']}")
     if blob["size"] > 4096 or blob["encoding"] != "base64":
         raise ValueError("Invalid status blob.")
-    validate(base64.b64decode(blob["content"]), datetime.now(timezone.utc))
+    catalog = json.loads(Path("site/town-catalog.json").read_text(encoding="utf-8"))
+    validate(base64.b64decode(blob["content"]), datetime.now(timezone.utc), {record["id"] for record in catalog["projects"]})
 
     # Reject metadata from a different head and detect changes since validation.
     current = api(endpoint)
