@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>实验室小镇</title>
+<title>moylab · 实验室小镇</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4ecdb;color:#352c20;font:16px system-ui,sans-serif}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 5vw}
@@ -19,17 +19,44 @@ canvas{image-rendering:pixelated;display:block;user-select:none}
 #orchard-status:not(:empty){position:absolute;z-index:1;bottom:12px;left:12px;padding:5px 10px;background:#fff3d9;color:#59442d;border-radius:5px;pointer-events:none}.orchard-link:hover{outline:2px dashed #f6d48e;border-radius:50%}
 #farm-status:not(:empty){position:absolute;z-index:1;top:56px;left:12px;padding:5px 10px;background:#fff3d9;color:#59442d;border-radius:5px;pointer-events:none}
 #editor-panel{padding:8px 5vw;background:#e7dabd}#editor-panel button{min-height:32px}.world.editing a{pointer-events:none}
+
+.brand canvas{width:152px;height:32px}
+.pixel-toolbar{gap:9px;align-items:center}
+.pixel-toolbar button,.pixel-toolbar summary{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:35px;
+  padding:0 9px;background:#efd09a;border:0;border-radius:0;color:#513520;
+  line-height:1.2;font-size:13px;font-weight:650;white-space:nowrap;cursor:pointer;
+  box-shadow:inset 0 2px #ffe8ba,inset 0 -3px #c99153,0 2px #745032,0 -2px #745032,2px 0 #745032,-2px 0 #745032,0 4px #b7996e;
+}
+.pixel-toolbar button:hover,.pixel-toolbar summary:hover,.pixel-toolbar details[open] summary{background:#f9dfa9}
+.pixel-toolbar button:active,.pixel-toolbar summary:active{transform:translateY(2px)}
+.pixel-toolbar .tool-icon{width:18px;height:18px;flex:none}
+.destinations{position:relative;z-index:2}
+.destinations summary{list-style:none}
+.destinations summary::-webkit-details-marker{display:none}
+.destination-menu{
+  position:absolute;right:0;top:calc(100% + 8px);min-width:115px;padding:5px;
+  background:#f8e1b1;border:2px solid #745032;box-shadow:inset 0 0 0 2px #e5b779,2px 3px #5b3c2944;
+}
+.destination-menu button{justify-content:flex-start;width:100%;min-height:32px;background:transparent;box-shadow:none}
+.destination-menu button+button{border-top:1px solid #d7ab72}
+@media(max-width:660px){header{flex-wrap:wrap}.pixel-toolbar{justify-content:flex-start}}
 </style>
 <header>
-  <h1>实验室小镇</h1>
-  <div class="controls" aria-label="地图操作">
+  <h1 class="brand"><canvas width="76" height="16" role="img" aria-label="moylab"></canvas></h1>
+  <div class="controls pixel-toolbar" aria-label="地图操作">
     <button type="button" id="editor-toggle" aria-pressed="false">地图编辑</button><!-- local-demo -->
     <button type="button" id="out" aria-label="缩小">−</button>
     <button type="button" id="in" aria-label="放大">＋</button>
-    <button type="button" id="reset">全览</button>
-    <button type="button" id="center">回到中心</button>
-    <button type="button" id="orchard">果园</button>
-    <button type="button" id="farm">资源农田</button>
+    <button type="button" id="reset"><canvas class="tool-icon" width="9" height="9" data-icon="map" aria-hidden="true"></canvas>全览</button>
+    <button type="button" id="center"><canvas class="tool-icon" width="9" height="9" data-icon="home" aria-hidden="true"></canvas>回到中心</button>
+    <details class="destinations">
+      <summary>前往 <span aria-hidden="true">▾</span></summary>
+      <div class="destination-menu">
+        <button type="button" id="orchard"><canvas class="tool-icon" width="9" height="9" data-icon="tree" aria-hidden="true"></canvas>果园</button>
+        <button type="button" id="farm"><canvas class="tool-icon" width="9" height="9" data-icon="plot" aria-hidden="true"></canvas>资源农田</button>
+      </div>
+    </details>
     <select id="resource-type" aria-label="示例资源类型"></select><!-- local-demo -->
     <button type="button" id="share-resource">分享示例资源</button><!-- local-demo -->
     <button type="button" id="coffee-preview" aria-pressed="false">演示领咖啡</button><!-- local-demo -->
@@ -42,6 +69,7 @@ canvas{image-rendering:pixelated;display:block;user-select:none}
     <button type="button" id="motion" aria-pressed="false">暂停动画</button>
   </div>
 </header>
+<script src="town-header.js"></script>
 <!-- local-demo-start -->
 <section id="editor-panel" hidden aria-label="地图编辑工具">
   <select id="editor-asset" aria-label="可放置的素材"></select>
