@@ -9,6 +9,7 @@ import subprocess
 from urllib.parse import urlencode
 
 KINDS = {"study", "writing", "project", "travel"}
+STATUS_BRANCH_PREFIX = "codex/member-status/"
 
 
 def api(path, payload=None):
@@ -43,6 +44,25 @@ def validate(raw, now):
         if datetime.fromisoformat(expires) > now + timedelta(days=30):
             raise ValueError("Activity expires more than 30 days from now.")
         seen.add(kind)
+
+
+def delete_status_branch(pr, repo):
+    head = pr["head"]
+    head_repo = head.get("repo")
+    branch = head["ref"]
+    if not head_repo or head_repo["full_name"].lower() != repo.lower():
+        return
+    if not branch.startswith(STATUS_BRANCH_PREFIX):
+        return
+
+    ref = f"refs/heads/{branch}"
+    # The lease checks the ref during the push, including concurrent updates.
+    result = subprocess.run([
+        "git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
+        "push", f"--force-with-lease={ref}:{head['sha']}", "origin", f":{ref}",
+    ], text=True, capture_output=True)
+    if result.returncode:
+        print("::warning::Status branch cleanup did not complete.", flush=True)
 
 
 def main():
@@ -108,7 +128,10 @@ def main():
     if not result["merged"]:
         raise ValueError("GitHub did not merge the PR.")
     # Pushes made with GITHUB_TOKEN do not trigger the Pages push workflow.
-    subprocess.run(["gh", "workflow", "run", "pages.yml", "--ref", "main"], check=True)
+    try:
+        subprocess.run(["gh", "workflow", "run", "pages.yml", "--ref", "main"], check=True)
+    finally:
+        delete_status_branch(current, repo)
 
 
 if __name__ == "__main__":
