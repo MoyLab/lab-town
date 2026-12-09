@@ -1,4 +1,4 @@
-const town = document.querySelector("canvas");
+const town = document.getElementById("town-canvas");
 const isTownDemo = typeof townDemo !== "undefined";
 const ctx = town.getContext("2d");
 const tileSize = 16;

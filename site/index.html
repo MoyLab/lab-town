@@ -88,14 +88,14 @@ canvas{image-rendering:pixelated;display:block;user-select:none}
   <div id="orchard-status" role="status" aria-live="polite"></div>
   <div id="expansion-note" role="status" hidden></div>
   <div class="world">
-    <canvas width="1440" height="1168" role="img" aria-label="河畔实验室小镇，南侧工具街有五栋可访问的工具建筑"></canvas>
+    <canvas id="town-canvas" width="1440" height="1168" role="img" aria-label="河畔实验室小镇，南侧工具街有五栋可访问的工具建筑"></canvas>
     <nav id="orchard-links" aria-label="已挂果的公开成果"></nav>
     <nav id="tool-links" aria-label="公开工具建筑"></nav>
   </div>
 </main>
 <script>
 const map = document.querySelector("main");
-const image = map.querySelector("canvas");
+const image = document.getElementById("town-canvas");
 const {width, height} = image;
 const world = map.querySelector(".world");
 let scale, x, y, fit, drag;
@@ -203,5 +203,5 @@ resetView();
 <script src="town-demo.js"></script><!-- local-demo -->
 <script src="town-editor.js"></script>
 <script src="member-status.js"></script>
-<script src="town-map.js"></script>
+<script src="town-map.js?v=town-canvas"></script>
 </html>
