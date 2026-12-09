@@ -59,9 +59,20 @@ function drawOrchardTree(tree) {
     ctx.fillRect(px+1,py-2,2,1);
   }
 }
-function installOrchard() {
+function hangTownOutput(nav, tree, name, url) {
+  orchardResults.set(tree.id, {time: seconds});
+  const paper = tree.kind === "paper";
+  addTownLink(nav, name, url, tree.x * 16 - (paper ? 35 : 27),
+    tree.y * 16 - (paper ? 49 : 57), paper ? 70 : 54, paper ? 49 : 57, "orchard-link");
+}
+
+function installOrchard(outputs) {
   const nav=document.querySelector("#orchard-links");
   for(const tree of orchardTrees) sceneryLayers.push(sceneryLayer(tree.y,()=>drawOrchardTree(tree)));
+  for (const output of outputs) {
+    const tree = orchardTrees.find(tree => tree.id === output.treeId);
+    if (tree) hangTownOutput(nav, tree, output.title, output.url);
+  }
   if (typeof townDemo === "undefined") return;
   for(const kind of ["paper","patent"]) {
     const capacity=orchardTrees.filter(tree=>tree.kind===kind).length;
@@ -71,17 +82,7 @@ function installOrchard() {
       if(!tree) return;
       const count=orchardTrees.filter(candidate=>candidate.kind===kind && orchardResults.has(candidate.id)).length+1;
       const label=kind==="paper"?"论文":"专利";
-      orchardResults.set(tree.id,{time:seconds});
-      const link=document.createElement("a");
-      link.className="tool-link orchard-link";
-      link.href=`orchard-result.html#${tree.id}`;
-      link.title=`${label}示例成果 ${count}`;
-      link.setAttribute("aria-label",link.title);
-      link.style.left=`${tree.x*16+centralOffset-(kind==="paper"?35:27)}px`;
-      link.style.top=`${tree.y*16-(kind==="paper"?49:57)}px`;
-      link.style.width=kind==="paper"?"70px":"54px";
-      link.style.height=kind==="paper"?"49px":"57px";
-      nav.append(link);
+      hangTownOutput(nav, tree, `${label}示例成果 ${count}`, `orchard-result.html#${tree.id}`);
       button.disabled=count>=capacity;
       document.querySelector("#orchard-status").textContent=`${label}果树已挂果 ${count}/${capacity}，点击树冠查看。`;
       render();

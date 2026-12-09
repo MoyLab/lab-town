@@ -18,15 +18,19 @@ const memberRoutes = {
 const idleRoute = [[33, 20.7, null, 3], [34.6, 20.7], [34.6, 22.2, null, 2], [33, 22.2], [32, 21.4]];
 const travelWaitRoute = [[46.5, 29.2, null, 3], [47.8, 28.1], [50, 28.1, null, 2], [51.7, 28.5]];
 
-function routeForActivities(kinds) {
-  const routes = kinds.filter(kind => Object.hasOwn(memberRoutes, kind)).map(kind => memberRoutes[kind]);
+function routeForActivities(kinds, projectId) {
+  const projectRoute = publishedProjectRoutes.get(projectId);
+  const routes = kinds.filter(kind => Object.hasOwn(memberRoutes, kind))
+    .map(kind => kind === "project" && projectRoute ? projectRoute : memberRoutes[kind]);
   if (!routes.length) return idleRoute;
-  if (routes.length === 1) return routes[0].stops;
+  if (routes.length === 1 && routes[0] !== projectRoute) return routes[0].stops;
   return routes.flatMap(({approach, stops}) => {
     const [lastX, lastY] = stops[stops.length - 1];
     const [arrivalX, arrivalY] = approach[approach.length - 1];
     const returnPath = approach.slice(0, lastX === arrivalX && lastY === arrivalY ? -1 : approach.length).reverse();
-    return [townSquare, ...approach, ...stops, ...returnPath];
+    const points = [townSquare, ...approach];
+    if (lastX === arrivalX && lastY === arrivalY && stops.length === 1) points.pop();
+    return [...points, ...stops, ...returnPath];
   });
 }
 
@@ -58,7 +62,7 @@ async function loadPublishedMembers() {
         if (!response.ok && response.status !== 404) return null;
         const {activities} = response.ok ? await response.json() : {activities: []};
         return {...member, characterImage, activities: activities.map(activity => ({
-          kind: activity.kind, expiresAt: Date.parse(activity.expiresAt),
+          kind: activity.kind, expiresAt: Date.parse(activity.expiresAt), projectId: activity.projectId,
         }))};
       } catch (error) {
         console.warn("Member status unavailable.", error);
@@ -73,15 +77,16 @@ async function loadPublishedMembers() {
 
 function publishedMemberPoses(time, rideCount, now = new Date()) {
   const activeMembers = publishedMembers.map(member => {
-    const kinds = member.activities.filter(activity => activity.expiresAt > now.getTime())
-      .map(activity => activity.kind);
-    return {member, kinds, teacher: member.memberType === "teacher"};
+    const active = member.activities.filter(activity => activity.expiresAt > now.getTime());
+    const kinds = active.map(activity => activity.kind);
+    const projectId = active.find(activity => activity.kind === "project")?.projectId;
+    return {member, kinds, projectId, teacher: member.memberType === "teacher"};
   });
   const availableTeacher = activeMembers.find(({teacher, kinds}) => teacher && !kinds.includes("travel"));
   const coffeeElapsed = coffeeWindow(now, availableTeacher);
   let coffeeIndex = 0;
   let travelIndex = 0;
-  return activeMembers.flatMap(({member, kinds, teacher}, index) => {
+  return activeMembers.flatMap(({member, kinds, projectId, teacher}, index) => {
     const enrolled = teacher || member.memberType === "student";
     if (!enrolled && !kinds.length) return [];
     const traveling = kinds.includes("travel");
@@ -92,7 +97,7 @@ function publishedMemberPoses(time, rideCount, now = new Date()) {
     if (rideIndex >= 0 && rideIndex < rideCount) {
       return [{member: {...character, travel: true}, rideIndex}];
     }
-    const route = traveling ? travelWaitRoute : routeForActivities(kinds);
+    const route = traveling ? travelWaitRoute : routeForActivities(kinds, projectId);
     const pose = routePosition(route, time + index * 3.7);
     const canGetCoffee = enrolled && !teacher && !traveling && coffeeElapsed !== null;
     return [{member: character, pose: canGetCoffee
