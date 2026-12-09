@@ -4,11 +4,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>moylab · 实验室小镇</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f4ecdb;color:#352c20;font:16px system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:#f4ecdb;color:#352c20;font:16px system-ui,sans-serif}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 5vw}
 h1{margin:0;font-size:clamp(18px,4vw,25px)}
 .controls{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}button{background:#fff8e9;color:inherit;border:1px solid #a79570;border-radius:8px;min-width:40px;min-height:40px;font:inherit;cursor:pointer}
-main{position:relative;height:calc(100dvh - 64px);min-height:300px;overflow:hidden;background:#465c35;touch-action:none;cursor:grab}
+main{position:relative;flex:1;min-height:300px;overflow:hidden;background:#465c35;touch-action:none;cursor:grab}
 main:active{cursor:grabbing}
 .world{position:absolute;top:0;left:0;width:1440px;height:1168px;transform-origin:0 0;pointer-events:none}
 canvas{image-rendering:pixelated;display:block;user-select:none}
@@ -110,14 +110,17 @@ function draw() {
   y = keepInside(y, height * scale, map.clientHeight);
   world.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
 }
-function reset() {
+function updateFit() {
   fit = Math.min(map.clientWidth / width, map.clientHeight / height);
+}
+function reset() {
+  updateFit();
   scale = fit;
   x = y = 0;
   draw();
 }
 function zoom(factor, px = map.clientWidth / 2, py = map.clientHeight / 2) {
-  const next = Math.max(fit, Math.min(Math.max(1, fit * 3), scale * factor));
+  const next = Math.max(fit, Math.min(Math.max(1, fit * 3, scale), scale * factor));
   x = px - (px - x) * next / scale;
   y = py - (py - y) * next / scale;
   scale = next;
@@ -187,8 +190,11 @@ map.addEventListener("keydown", event => {
   draw();
 });
 function resetView() {
-  reset();
-  focusMap(736);
+  updateFit();
+  scale = Math.max(map.clientWidth / width, map.clientHeight / height);
+  x = map.clientWidth / 2 - 736 * scale;
+  y = map.clientHeight * .36 - 331 * scale;
+  draw();
 }
 new ResizeObserver(resetView).observe(map);
 resetView();
