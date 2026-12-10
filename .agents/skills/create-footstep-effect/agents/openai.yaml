@@ -1,0 +1,4 @@
+interface:
+  display_name: "小镇行走特效"
+  short_description: "为小镇成员制作、预览和启用可复用的像素足迹、花瓣与星星效果"
+  default_prompt: "使用 $create-footstep-effect，为我的小镇角色制作蓝色星星足迹，先给我本地预览。"

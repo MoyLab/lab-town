@@ -11,7 +11,7 @@ def build(source, destination):
     catalog = validate_catalog((source / "town-catalog.json").read_text(encoding="utf-8"))
     shutil.copytree(
         source, destination,
-        ignore=shutil.ignore_patterns("town-demo.js", "preview.html", "orchard-result.html"),
+        ignore=shutil.ignore_patterns("town-demo.js", "preview.html", "effects-preview.html", "orchard-result.html"),
     )
     index = destination / "index.html"
     public_lines = []

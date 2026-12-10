@@ -16,13 +16,42 @@ const memberRoutes = {
   },
 };
 const idleRoute = [[33, 20.7, null, 3], [34.6, 20.7], [34.6, 22.2, null, 2], [33, 22.2], [32, 21.4]];
+// Feet follow the existing lanes and orchard aisles. Branches retrace their
+// approach so the loop never cuts through the pond, buildings or planting beds.
+const townRoamRoute = [
+  // Bank and travel square; pass below the noticeboard in the central plaza.
+  [33,20.7,null,1],[40,20.7],[40,18.5,null,2],[40,20.7],
+  [47,20.7],[47,23],[47.5,25],[47.5,28.1],[53.6,28.1,null,2],
+  [47.5,28.1],[47.5,25],[47,23],[47,20.7],[33,20.7],
+  // Hall, library and the western bridge.
+  [29,20.7],[29,18],[29,14.3,null,2],[29,18],[29,20.7],
+  [27,20],[21.25,20],[21.25,18.55,null,2],[21.25,20],
+  [6,20,null,2],[21.25,20],[27,20],[29,20.7],[31,20.7],
+  // Cafe and the stepping-stone aisle between the farm beds.
+  [31,23],[28.5,27],[26,29],[20.6,28.9],[20.6,27.3,null,2],
+  [20.6,28.9],[26,29],[22,31],[21.6,32.5],[21.6,34.25],
+  [20.9,34.25],[12.35,34.1,null,2],[20.9,34.25],[21.6,34.25],
+  [21.6,32.5],[22,31],[26,29],[28.5,27],[28.5,34],[30,35],
+  // Tool street: stop outside each of its five buildings.
+  [30,46],[16.5,46],[16.5,44.4,null,2],[16.5,46],
+  [25.5,46],[25.5,44.4,null,2],[25.5,46],
+  [34.5,46],[34.5,44.4,null,2],[34.5,46],
+  [43.5,46],[43.5,44.4,null,2],[43.5,46],
+  [53,46],[53,44.4,null,2],[53,46],[34.5,46],
+  // All four orchard rows, including the eastern extension (shifted by -3).
+  [34.5,52],[16,52,null,2],[16,57],[69,57,null,2],
+  [69,52],[52,52],[52,62],[16,62],[16,67,null,2],
+  [69,67,null,2],[69,62],[52,62],[34.5,62],[34.5,46],
+  // Return along the main lane, then close the loop through the plaza.
+  [30,46],[30,35],[28.5,34],[28.5,27],[31,23],[31,20.7],
+];
 const travelWaitRoute = [[46.5, 29.2, null, 3], [47.8, 28.1], [50, 28.1, null, 2], [51.7, 28.5]];
 
-function routeForActivities(kinds, projectId) {
+function routeForActivities(kinds, projectId, idleRouteName) {
   const projectRoute = publishedProjectRoutes.get(projectId);
   const routes = kinds.filter(kind => Object.hasOwn(memberRoutes, kind))
     .map(kind => kind === "project" && projectRoute ? projectRoute : memberRoutes[kind]);
-  if (!routes.length) return idleRoute;
+  if (!routes.length) return idleRouteName === "town-roam" ? townRoamRoute : idleRoute;
   if (routes.length === 1 && routes[0] !== projectRoute) return routes[0].stops;
   return routes.flatMap(({approach, stops}) => {
     const [lastX, lastY] = stops[stops.length - 1];
@@ -97,7 +126,7 @@ function publishedMemberPoses(time, rideCount, now = new Date()) {
     if (rideIndex >= 0 && rideIndex < rideCount) {
       return [{member: {...character, travel: true}, rideIndex}];
     }
-    const route = traveling ? travelWaitRoute : routeForActivities(kinds, projectId);
+    const route = traveling ? travelWaitRoute : routeForActivities(kinds, projectId, member.idleRoute);
     const pose = routePosition(route, time + index * 3.7);
     const canGetCoffee = enrolled && !teacher && !traveling && coffeeElapsed !== null;
     return [{member: character, pose: canGetCoffee

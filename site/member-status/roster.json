@@ -6,6 +6,15 @@
     "memberType": "student",
     "appearance": "custom"
   },
+  "173225601": {
+    "role": "member-173225601",
+    "name": "Mario",
+    "sprite": 2,
+    "memberType": "student",
+    "appearance": "custom",
+    "footstepEffect": "mushrooms",
+    "idleRoute": "town-roam"
+  },
   "101260001": {
     "role": "member-101260001",
     "name": "文艺",
