@@ -43,6 +43,16 @@ function statusIcon(index,x,y,size) {
 }
 
 function drawMember(member,pose,time) {
+  const factor=typeof memberScale==='function'?memberScale(member):1;
+  const x=Math.round(pose.x*16),y=Math.round(pose.y*16);
+  ctx.save();ctx.translate(x,y);ctx.scale(factor,factor);ctx.translate(-x,-y);
+  try {
+    if(typeof drawMemberSpecialAnimation!=='function' || !drawMemberSpecialAnimation(member,pose,time))
+      drawMemberBase(member,pose,time);
+  } finally {ctx.restore();}
+}
+
+function drawMemberBase(member,pose,time) {
   const x=Math.round(pose.x*16),y=Math.round(pose.y*16);
   const row={down:0,left:1,right:2,up:3}[pose.direction];
   const [sx,sy,sw,sh]=memberFrames[row][member.sprite] || memberFrames[row][0];

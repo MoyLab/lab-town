@@ -12,5 +12,22 @@
     "sprite": 1,
     "memberType": "student",
     "appearance": "custom"
+  },
+  "334454412": {
+    "role": "member-334454412",
+    "name": "娘口三三",
+    "sprite": 0,
+    "memberType": "student",
+    "appearance": "custom",
+    "characterScale": 0.6666666666666666,
+    "animationSet": "calico"
+  },
+  "53003663": {
+    "role": "member-53003663",
+    "name": "Rhein",
+    "sprite": 0,
+    "memberType": "student",
+    "appearance": "custom",
+    "poseControls": true
   }
 }

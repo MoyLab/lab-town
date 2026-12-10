@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
-    paths: ['site/town-catalog.json', '.github/town_catalog.py', '.github/build-pages.py', '.github/workflows/pages.yml']
+    paths: ['site/**', 'tests/**', '.github/town_catalog.py', '.github/build-pages.py', '.github/workflows/pages.yml']
 permissions:
   contents: read
 concurrency:
@@ -17,6 +17,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/member-appearance.test.cjs
+      - run: python -B tests/test_public_build.py
       - run: python .github/build-pages.py _site
   deploy:
     if: github.event_name != 'pull_request'
@@ -31,6 +36,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/member-appearance.test.cjs
+      - run: python -B tests/test_public_build.py
       - run: python .github/build-pages.py _site
       - uses: actions/upload-pages-artifact@v4
         with:
