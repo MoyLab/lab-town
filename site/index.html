@@ -20,7 +20,7 @@ canvas{image-rendering:pixelated;display:block;user-select:none}
 #farm-status:not(:empty){position:absolute;z-index:1;top:56px;left:12px;padding:5px 10px;background:#fff3d9;color:#59442d;border-radius:5px;pointer-events:none}
 #editor-panel{padding:8px 5vw;background:#e7dabd}#editor-panel button{min-height:32px}.world.editing a{pointer-events:none}
 
-.brand canvas{width:152px;height:32px}
+.brand img{display:block;width:auto;height:52px;image-rendering:pixelated}
 .pixel-toolbar{gap:9px;align-items:center}
 .pixel-toolbar button,.pixel-toolbar summary{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:35px;
@@ -43,7 +43,7 @@ canvas{image-rendering:pixelated;display:block;user-select:none}
 @media(max-width:660px){header{flex-wrap:wrap}.pixel-toolbar{justify-content:flex-start}}
 </style>
 <header>
-  <h1 class="brand"><canvas width="76" height="16" role="img" aria-label="moylab"></canvas></h1>
+  <h1 class="brand"><img src="moylab-parchment.svg" alt="moylab" width="98" height="35"></h1>
   <div class="controls pixel-toolbar" aria-label="地图操作">
     <button type="button" id="editor-toggle" aria-pressed="false">地图编辑</button><!-- local-demo -->
     <button type="button" id="out" aria-label="缩小">−</button>
@@ -69,7 +69,7 @@ canvas{image-rendering:pixelated;display:block;user-select:none}
     <button type="button" id="motion" aria-pressed="false">暂停动画</button>
   </div>
 </header>
-<script src="town-header.js"></script>
+<script src="town-header.js?v=parchment"></script>
 <!-- local-demo-start -->
 <section id="editor-panel" hidden aria-label="地图编辑工具">
   <select id="editor-asset" aria-label="可放置的素材"></select>
