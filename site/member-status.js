@@ -47,6 +47,33 @@ const townRoamRoute = [
 ];
 const travelWaitRoute = [[46.5, 29.2, null, 3], [47.8, 28.1], [50, 28.1, null, 2], [51.7, 28.5]];
 
+// Rendering stays in this file; the controller owns session intent and continuous poses.
+const characterController = typeof TownCharacterControl === "undefined" ? null : TownCharacterControl.create({
+  members: publishedMembers,
+  paths: [townRoamRoute, idleRoute, travelWaitRoute,
+    ...Object.values(memberRoutes).map(({approach, stops}) => [townSquare, ...approach, ...stops, ...approach.slice().reverse()])],
+  requestRender: () => { if (typeof render === "function") render(); },
+  ridePose: index => typeof publishedRidePose === "function" ? publishedRidePose(index) : null,
+});
+if (characterController) globalThis.TownCharacters = characterController.api;
+
+async function loadCharacterDestinations() {
+  if (!characterController) return;
+  try {
+    const response = await fetch("character-destinations.json", {cache: "no-cache"});
+    if (!response.ok) throw new Error("Character destinations unavailable.");
+    const data = await response.json();
+    if (data.version !== 1 || !Array.isArray(data.destinations)) throw new Error("Unsupported destinations format.");
+    for (const destination of data.destinations) characterController.registerDestination(destination);
+  } catch (error) {
+    console.warn("Character destinations unavailable.", error);
+  }
+  for (const [id, route] of publishedProjectRoutes) characterController.registerDestination({
+    id: `project-${id}`, label: route.label || id,
+    approach: [townSquare, ...route.approach], roamRoute: route.stops,
+  });
+}
+
 function routeForActivities(kinds, projectId, idleRouteName) {
   const projectRoute = publishedProjectRoutes.get(projectId);
   const routes = kinds.filter(kind => Object.hasOwn(memberRoutes, kind))
@@ -89,8 +116,8 @@ async function loadPublishedMembers() {
           loadCharacterImage(member),
         ]);
         if (!response.ok && response.status !== 404) return null;
-        const {activities} = response.ok ? await response.json() : {activities: []};
-        return {...member, characterImage, activities: activities.map(activity => ({
+        const {activities = [], presence} = response.ok ? await response.json() : {activities: []};
+        return {...member, characterImage, presence, activities: activities.map(activity => ({
           kind: activity.kind, expiresAt: Date.parse(activity.expiresAt), projectId: activity.projectId,
         }))};
       } catch (error) {
@@ -98,6 +125,7 @@ async function loadPublishedMembers() {
         return null;
       }
     }));
+    await loadCharacterDestinations();
     publishedMembers.push(...members.filter(Boolean));
   } catch (error) {
     console.warn("Published member statuses unavailable.", error);
@@ -115,7 +143,7 @@ function publishedMemberPoses(time, rideCount, now = new Date()) {
   const coffeeElapsed = coffeeWindow(now, availableTeacher);
   let coffeeIndex = 0;
   let travelIndex = 0;
-  return activeMembers.flatMap(({member, kinds, projectId, teacher}, index) => {
+  const entries = activeMembers.flatMap(({member, kinds, projectId, teacher}, index) => {
     const enrolled = teacher || member.memberType === "student";
     if (!enrolled && !kinds.length) return [];
     const traveling = kinds.includes("travel");
@@ -124,14 +152,17 @@ function publishedMemberPoses(time, rideCount, now = new Date()) {
     const rideIndex = traveling ? travelIndex++ : -1;
     const character = {...member, teacher, icons, writing: !traveling && kinds.includes("writing")};
     if (rideIndex >= 0 && rideIndex < rideCount) {
-      return [{member: {...character, travel: true}, rideIndex}];
+      return [{member: {...character, travel: true}, rideIndex, route: travelWaitRoute, routeTime: time + index * 3.7}];
     }
     const route = traveling ? travelWaitRoute : routeForActivities(kinds, projectId, member.idleRoute);
-    const pose = routePosition(route, time + index * 3.7);
-    const canGetCoffee = enrolled && !teacher && !traveling && coffeeElapsed !== null;
-    return [{member: character, pose: canGetCoffee
+    const routeTime = time + index * 3.7;
+    const pose = routePosition(route, characterController ? characterController.timeFor(member.role, routeTime, route) : routeTime);
+    const coffeeAllowed = !characterController || characterController.useCoffee(member.role, coffeeElapsed);
+    const canGetCoffee = enrolled && !teacher && !traveling && coffeeElapsed !== null && coffeeAllowed;
+    return [{member: character, route, routeTime, pose: canGetCoffee
       ? coffeePose(character, pose, coffeeIndex++, coffeeElapsed) : pose}];
   });
+  return characterController ? characterController.update(entries, time) : entries;
 }
 
 function drawPublishedMember(member, pose, time) {

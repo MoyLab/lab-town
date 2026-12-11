@@ -6,6 +6,14 @@
 - 地图编辑器的改动先保存在浏览器，导出的 JSON 可用于提交布局改动。
 - 本地演示包含示例角色、项目、成果、资源分享和地图编辑。正式地图保留空农田、未挂果的果园、公共建筑和工具链接，成员状态从公开数据读取。
 
+## 人物能力与 Agent Skill
+
+活动展示、游戏目的地和停留／闲逛可独立组合。Agent 使用 [control-character Skill](.agents/skills/control-character/SKILL.md)，例如“让我到图书馆写论文并闲逛两天，保留阅读状态，先本地预览”。角色形象和行走特效仍由各自创作 Skill 管理。
+
+- [本地人物控制面板](site/character-preview.html)：经上述 HTTP 服务打开，查询人物、移动、停留、返回和取消，查看当前页面的操作回执。
+- [接口与扩展约定](docs/character-capabilities.md)：`TownCharacters` API、目的地注册与 CLI。运行 `python3 scripts/character-control.py capabilities` 或 `destinations` 发现能力和地点。
+- CLI 的 `plan` / `apply` 分别准备和写入本人状态意图，不自动提交或发布；公开更新仍通过本人单文件 PR。写入意图与地图中的实际抵达分开报告。
+
 ## 角色行走特效
 
 小镇提供可注册的公共足迹引擎，内置蘑菇和星星。成员通过登记表中的 `footstepEffect` 选择效果，默认关闭；新增图案无需修改地图主循环。

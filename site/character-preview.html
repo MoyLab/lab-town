@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小镇人物能力预览</title>
+<style>
+:root{font:15px/1.5 system-ui,"PingFang SC",sans-serif;color:#392d20;background:#263c2f}*{box-sizing:border-box}body{margin:0}header{background:#f3e7c9;padding:14px 20px;border-bottom:4px solid #8c6543;display:flex;align-items:center;justify-content:space-between;gap:15px}h1{font-size:20px;margin:0}header p{margin:2px 0 0;font-size:13px;color:#70563d}.layout{display:grid;grid-template-columns:325px 1fr;height:calc(100dvh - 86px);min-height:620px}aside{background:#f3e5bd;padding:18px;overflow:auto;border-right:4px solid #8c6543}iframe{width:100%;height:100%;border:0;background:#46603b}label{display:block;font-weight:700;margin-top:12px}select,button{font:inherit;border:1px solid #977650;background:#fff6dc;color:#443123;border-radius:3px;min-height:38px;padding:6px 9px}select{width:100%;margin-top:5px}button{cursor:pointer;background:#ecd098;box-shadow:inset 0 2px #fff0ce,0 2px #b48b56}button:hover{background:#ffe2a2}button:focus-visible,select:focus-visible{outline:3px solid #35695d;outline-offset:2px}button:disabled,select:disabled{opacity:.5;cursor:wait}.row{display:flex;gap:7px;margin-top:10px}.row>*{flex:1}.section{border-top:1px solid #c2a77c;margin-top:18px;padding-top:4px}.notice{padding:10px;background:#e8f0db;border:1px solid #90a277;font-size:13px;margin:14px 0 0;min-height:60px}.notice[data-error]{background:#fae0cf;border-color:#bd735d}.small{font-size:12px;color:#765a3c}details{margin-top:16px}summary{cursor:pointer}pre{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;background:#fff7df;padding:8px;border:1px solid #cbb992}#member-status{font-size:13px;margin:12px 0 0}a{color:#285d52}@media(max-width:760px){header{align-items:start}.layout{display:flex;flex-direction:column;height:auto;min-height:0}aside{border-right:0;border-bottom:4px solid #8c6543;max-height:50dvh}iframe{height:65dvh;min-height:400px}}
+</style>
+<header><div><h1>小镇人物能力预览</h1><p>这里只控制当前页面。不会修改公开状态文件或发布到网站。</p></div><a href="index.html" target="_blank" rel="noopener">单独打开小镇 ↗</a></header>
+<div class="layout"><aside>
+<label for="member">角色</label><select id="member" disabled><option>正在载入角色…</option></select>
+<p id="member-status">等待地图就绪</p>
+<section class="section"><label for="destination">目的地</label><select id="destination" disabled></select>
+<label for="behavior">抵达后</label><select id="behavior"><option value="stay">停留</option><option value="roam">附近闲逛</option></select>
+<div class="row"><button id="move" disabled>前往</button><button id="home" disabled>返回广场</button></div>
+<div class="row"><button id="stay" disabled>停留</button><button id="roam" disabled>闲逛</button></div>
+<div class="row"><button id="cancel" disabled>恢复自动活动</button></div></section>
+<section class="section"><label for="activity">展示状态</label><select id="activity"><option value="study">阅读学习</option><option value="writing">写作</option><option value="project">项目工作</option><option value="travel">差旅</option></select>
+<label for="duration">状态有效期</label><select id="duration"><option value="1">1 小时</option><option value="4">4 小时</option><option value="8">8 小时</option><option value="24">1 天</option></select>
+<div class="row"><button id="set-activity" disabled>设置状态</button><button id="clear-activity" disabled>结束所选状态</button></div>
+<p class="small">修改状态会保留其他活动，也不会打断正在执行的移动。</p></section>
+<p id="result" class="notice" role="status" aria-live="polite">等待人物能力接口载入。</p>
+<details><summary>能力返回数据</summary><pre id="snapshot">尚无数据</pre></details>
+</aside><iframe id="town" title="人物控制小镇预览" src="index.html"></iframe></div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const frame = $("town");
+  const names = {study:"阅读学习",writing:"写作",project:"项目工作",travel:"差旅"};
+  const actions = {move_to:"前往目的地",return_home:"返回广场",set_activity:"设置状态",clear_activity:"结束状态",set_behavior:"调整行为",cancel:"恢复自动活动"};
+  const states = {moving:"正在移动",completed:"已完成",cancelled:"已取消",failed:"执行失败"};
+  const behaviors = {auto:"自动活动",stay:"停留",roam:"附近闲逛",moving:"正在移动"};
+  let loaded = false, operationId = null, operationState = null, lastList = "";
+  const api = () => {try{return frame.contentWindow.TownCharacters;}catch{return null;}};
+  function notice(text, error = false) {$("result").textContent = text; $("result").toggleAttribute("data-error", error);}
+  function options(select, rows, label) {
+    const previous = select.value;
+    select.replaceChildren(...rows.map(row => {const item=document.createElement("option");item.value=row.id||row.role;item.textContent=label(row);return item;}));
+    if (rows.some(row => (row.id||row.role)===previous)) select.value=previous;
+  }
+  function refresh() {
+    const control = api(); if (!control) return;
+    const listing = control.listCharacters();
+    if (!listing.ok || !listing.characters.length) return;
+    const key = JSON.stringify(listing.characters.map(row=>[row.role,row.name]));
+    if (key !== lastList) {
+      options($("member"), listing.characters, row=>row.name + " · " + row.role);
+      if (!loaded) {const mario=listing.characters.find(row=>row.name==="Mario");if(mario)$("member").value=mario.role;}
+      lastList=key;
+    }
+    const destinations = control.listDestinations();
+    if (destinations.ok && JSON.stringify(destinations.destinations)!==$("destination").dataset.rows) {
+      options($("destination"),destinations.destinations,row=>row.label);
+      $("destination").dataset.rows=JSON.stringify(destinations.destinations);
+    }
+    if (!loaded) {document.querySelectorAll("button[disabled],select[disabled]").forEach(node=>node.disabled=false);notice("地图已就绪。可以组合目的地、抵达行为与展示状态。");loaded=true;}
+    const state = control.getCharacter($("member").value);
+    if (state.ok) {
+      const c=state.character;
+      const activities=(c.activities||[]).map(item=>names[item.kind]||item.kind).join("、")||"空闲";
+      const destination=destinations.destinations?.find(row=>row.id===c.destinationId)?.label;
+      $("member-status").textContent=activities+" · "+(behaviors[c.behavior]||c.behavior||"自动活动")+(destination?" · "+destination:"");
+      $("snapshot").textContent=JSON.stringify(c,null,2);
+    }
+    if (operationId) {
+      const response=control.getOperation(operationId);
+      if (response.ok && response.operation.state!==operationState) {
+        operationState=response.operation.state;
+        notice((states[operationState]||operationState)+" · "+(actions[response.operation.action]||response.operation.action)+(response.operation.error?.message?" · "+response.operation.error.message:""),operationState==="failed");
+      }
+    }
+  }
+  function execute(command) {
+    const control=api(); if (!control) return;
+    const response=control.execute($("member").value, command);
+    if (!response.ok) {notice(response.error?.message||"操作失败",true);return;}
+    operationId=response.operation?.id||null;operationState=null;
+    if (!operationId) notice("操作已执行。");
+    refresh();
+  }
+  $("move").onclick=()=>execute({action:"move_to",destinationId:$("destination").value,behavior:$("behavior").value});
+  $("home").onclick=()=>execute({action:"return_home",behavior:$("behavior").value});
+  $("stay").onclick=()=>execute({action:"set_behavior",behavior:"stay"});
+  $("roam").onclick=()=>execute({action:"set_behavior",behavior:"roam"});
+  $("cancel").onclick=()=>execute({action:"cancel"});
+  $("set-activity").onclick=()=>execute({action:"set_activity",kind:$("activity").value,expiresAt:new Date(Date.now()+Number($("duration").value)*3600000).toISOString().replace(/\.\d{3}Z$/,"Z")});
+  $("clear-activity").onclick=()=>execute({action:"clear_activity",kind:$("activity").value});
+  $("member").onchange=()=>{operationId=null;operationState=null;refresh();notice("已选择角色，后续操作仅影响当前页面。");};
+  frame.onload=()=>{loaded=false;lastList="";operationId=null;notice("正在载入人物与目的地…");refresh();};
+  setInterval(refresh,350);
+  setTimeout(()=>{if(!loaded)notice("地图仍在载入。请确认通过 HTTP 服务打开，且人物素材加载成功。",true);},12000);
+})();
+</script></html>

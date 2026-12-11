@@ -359,7 +359,7 @@ function installPublishedProjects(projects) {
     if (!plot || !approach) continue;
     const [doorX, doorY] = approach.at(-1);
     const action = project.stage === "construction" ? "hammer" : "paper";
-    publishedProjectRoutes.set(project.id, {approach: [[33,20], ...approach], stops: [[doorX, doorY, action, 5]]});
+    publishedProjectRoutes.set(project.id, {label: project.name, approach: [[33,20], ...approach], stops: [[doorX, doorY, action, 5]]});
     publishedProjectPaths.push([[33,20], ...approach]);
 
     const building = projectBuildings[project.building];
@@ -403,6 +403,14 @@ function drawCompletion() {
     ctx.fillRect(Math.round(x+(i%9-4)*9+Math.sin(t*3+i)*5),
       Math.round(y-43+t*(9+i%4)),2+(i%2),2);
   }
+}
+function publishedRidePose(index) {
+  const ride = publicRides[index];
+  if (!ride) return null;
+  const [, , sw, sh] = spriteBounds[ride.sprite];
+  const height = Math.round(sh * Math.min(ride.w * tileSize / sw, ride.h * tileSize / sh));
+  return {x: ride.x + .15, y: (Math.round(ride.y * 16) - height + 14) / 16,
+    direction: "down", moving: false, action: null};
 }
 function drawRide(ride, passenger = traveler) {
   if (!passenger) {

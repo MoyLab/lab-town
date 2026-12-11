@@ -5,13 +5,15 @@ import shutil
 import sys
 
 from town_catalog import validate_catalog
+from character_data import validate_site
 
 
 def build(source, destination):
     catalog = validate_catalog((source / "town-catalog.json").read_text(encoding="utf-8"))
+    validate_site(source)
     shutil.copytree(
         source, destination,
-        ignore=shutil.ignore_patterns("town-demo.js", "preview.html", "effects-preview.html", "orchard-result.html"),
+        ignore=shutil.ignore_patterns("town-demo.js", "preview.html", "effects-preview.html", "character-preview.html", "orchard-result.html"),
     )
     index = destination / "index.html"
     public_lines = []

@@ -9,7 +9,7 @@ description: Use when a lab-town member wants a walking trail, footstep particle
 
 ## 制作流程
 
-1. 读取仓库 `AGENTS.md`、[接口约定](../../../docs/footstep-effects.md)、`site/member-effects.js` 和 `site/footstep-effects.js`，确认当前接口已存在，再选择实现方式。单纯改角色形象使用 create-character / edit-character；单纯改行走范围不使用本技能。
+1. 读取仓库 `AGENTS.md`、[接口约定](../../../docs/footstep-effects.md)、`site/member-effects.js` 和 `site/footstep-effects.js`，确认当前接口已存在，再选择实现方式。单纯改角色形象使用 [create-character](../create-character/SKILL.md) / [edit-character](../edit-character/SKILL.md)；日常移动、停留、闲逛或活动展示使用 [control-character](../control-character/SKILL.md)，不改公共足迹引擎。
 2. 沿用成员已给出的形状、配色和动态偏好。已有合适效果时直接复用 ID；新的外观在效果目录中追加一个唯一 ID。需要修改共享效果时，先确认用户要影响所有使用者还是只制作个人变体。
 3. 将 `effects.register(id, definition)` 加入 `site/footstep-effects.js` 的 IIFE 内。普通小图案用 Canvas 像素绘制；可参考 [花瓣示例](assets/petals.js)。新增图案通常不需要改公共引擎、地图主循环、HTML 加载顺序或角色图集。
 4. 用 HTTP 服务打开 `site/effects-preview.html`。预览菜单由注册表自动生成；使用两个匿名角色比较新效果和另一种效果，检查四个方向、移动、静止、入座及关闭。制作公共模板或匿名预览不需要成员账号。

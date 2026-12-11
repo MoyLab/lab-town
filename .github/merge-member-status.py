@@ -1,6 +1,6 @@
 """Merge an eligible status-only PR using the trusted base checkout."""
 import base64
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -8,7 +8,7 @@ import re
 import subprocess
 from urllib.parse import urlencode
 
-KINDS = {"study", "writing", "project", "travel"}
+from character_data import validate_status
 STATUS_BRANCH_PREFIX = "codex/member-status/"
 
 
@@ -24,28 +24,7 @@ def api(path, payload=None):
 
 
 def validate(raw, now, project_ids=()):
-    data = json.loads(raw)
-    if not isinstance(data, dict) or set(data) != {"activities"}:
-        raise ValueError("Expected an activities object.")
-    activities = data["activities"]
-    if not isinstance(activities, list) or len(activities) > len(KINDS):
-        raise ValueError("Invalid activity list.")
-    seen = set()
-    for item in activities:
-        if not isinstance(item, dict) or set(item) not in ({"kind", "expiresAt"}, {"kind", "expiresAt", "projectId"}):
-            raise ValueError("Expected kind, expiresAt and an optional projectId.")
-        kind, expires = item["kind"], item["expiresAt"]
-        if not isinstance(kind, str) or kind not in KINDS or kind in seen:
-            raise ValueError("Unknown or duplicate activity.")
-        if "projectId" in item and (kind != "project" or not isinstance(item["projectId"], str) or item["projectId"] not in project_ids):
-            raise ValueError("projectId must refer to a registered project and may only be used with project activities.")
-        if not isinstance(expires, str) or not re.fullmatch(
-            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", expires
-        ):
-            raise ValueError("Use a UTC timestamp ending in Z.")
-        if datetime.fromisoformat(expires) > now + timedelta(days=30):
-            raise ValueError("Activity expires more than 30 days from now.")
-        seen.add(kind)
+    return validate_status(raw, now, project_ids)
 
 
 def delete_status_branch(pr, repo):
