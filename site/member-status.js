@@ -55,13 +55,14 @@ async function loadPublishedMembers() {
     const roster = await response.json();
     const members = await Promise.all(Object.values(roster).map(async member => {
       try {
-        const [response, characterImage] = await Promise.all([
+        const [response, characterImage, animationImages] = await Promise.all([
           fetch(`member-status/${member.role}.json`, {cache: "no-cache"}),
           loadCharacterImage(member),
+          loadMemberAnimationImages(member),
         ]);
         if (!response.ok && response.status !== 404) return null;
         const {activities} = response.ok ? await response.json() : {activities: []};
-        return {...member, characterImage, activities: activities.map(activity => ({
+        return {...member, characterImage, animationImages, activities: activities.map(activity => ({
           kind: activity.kind, expiresAt: Date.parse(activity.expiresAt), projectId: activity.projectId,
         }))};
       } catch (error) {
@@ -70,6 +71,7 @@ async function loadPublishedMembers() {
       }
     }));
     publishedMembers.push(...members.filter(Boolean));
+    installMemberAppearanceControls(publishedMembers);
   } catch (error) {
     console.warn("Published member statuses unavailable.", error);
   }
@@ -87,6 +89,8 @@ function publishedMemberPoses(time, rideCount, now = new Date()) {
   let coffeeIndex = 0;
   let travelIndex = 0;
   return activeMembers.flatMap(({member, kinds, projectId, teacher}, index) => {
+    const preview = memberAppearancePreview(member, time);
+    if (preview) return [preview];
     const enrolled = teacher || member.memberType === "student";
     if (!enrolled && !kinds.length) return [];
     const traveling = kinds.includes("travel");
