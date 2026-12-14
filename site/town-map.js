@@ -605,6 +605,7 @@ function drawDistrict(side) {
     ctx.fillRect(center*16+(i%7-3)*17+Math.sin(p*2+i)*7,265+p*21,3,2);
   }
 }
+const memberFootsteps = TownFootsteps.create();
 function render() {
   ctx.clearRect(0,0,town.width,town.height);
   ctx.save();
@@ -634,7 +635,9 @@ function render() {
   const layers=sceneryLayers.concat(positions.map(({member,pose})=>
     sceneryLayer(pose.y,()=>drawMember(member,pose,seconds))));
   const seats=[];
-  for (const {member, pose, rideIndex} of publishedMemberPoses(seconds, publicRides.length)) {
+  const publishedPositions=publishedMemberPoses(seconds, publicRides.length);
+  TownFootsteps.draw(ctx, memberFootsteps.update([...positions, ...publishedPositions], seconds), seconds);
+  for (const {member, pose, rideIndex} of publishedPositions) {
     if (pose) layers.push(sceneryLayer(pose.y, () => drawPublishedMember(member, pose, seconds)));
     else seats[rideIndex]=member;
   }

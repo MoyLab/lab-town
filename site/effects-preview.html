@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小镇 · 行走特效工坊</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f0e5;color:#304437;font-family:system-ui,-apple-system,"PingFang SC",sans-serif;padding:36px 20px}main{max-width:1040px;margin:auto}.eyebrow{font-size:11px;letter-spacing:3px;color:#7a816b;font-weight:700}h1{font-size:34px;letter-spacing:-1px;margin:10px 0}p{color:#748068;line-height:1.8;font-size:14px;margin:0}.stage{margin:28px 0 20px;border:1px solid #adb68f;border-radius:16px;overflow:hidden;background:#98b17a}canvas{width:100%;display:block;image-rendering:pixelated}.caption{display:flex;justify-content:space-between;gap:16px;padding:15px 20px;background:#fffaf0;color:#6c785e;font-size:12px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:18px}.control{padding:22px;border:1px solid #d6ddc8;border-radius:12px;background:#fffaf0}.control label{font-size:12px;color:#7f876f;display:block;margin-bottom:8px}.control h2{font-size:17px;margin:0 0 18px}.options{display:flex;gap:10px;align-items:center}select{min-width:0;width:100%;font:inherit;font-size:14px;color:#314a37;background:#f9f8ee;border:1px solid #cfd6be;padding:10px;border-radius:8px}.footer{margin:24px 0;color:#80876f;font-size:12px}.footer a{color:#416449}.error{color:#a43d31}@media(max-width:650px){.controls{grid-template-columns:1fr}body{padding:24px 16px}h1{font-size:28px}.caption{flex-direction:column;gap:5px}}
+</style></head>
+<body><main>
+<div class="eyebrow">MOYLAB / FOOTSTEP STUDIO</div>
+<h1>每个人，都可以有自己的足迹。</h1>
+<p>给两个角色选择不同效果，看看行走、停下和入座时的变化。</p>
+<section class="stage"><canvas id="effects-canvas" width="960" height="420" role="img" aria-label="两个像素角色沿小路行走，展示分别选择的足迹效果"></canvas><div class="caption"><span id="status">正在载入角色…</span><span>仅本地预览 · 不修改成员登记</span></div></section>
+<div class="controls">
+<section class="control"><h2>角色 A · 上方小路</h2><div class="options"><div style="flex:1"><label for="effect-a">足迹效果</label><select id="effect-a"></select></div><div style="flex:1"><label for="motion-a">动作</label><select id="motion-a"><option value="walking">行走</option><option value="standing">静止</option><option value="seated">入座</option></select></div><div style="flex:1"><label for="axis-a">走向</label><select id="axis-a"><option value="horizontal">左右往返</option><option value="vertical">上下往返</option></select></div></div></section>
+<section class="control"><h2>角色 B · 下方小路</h2><div class="options"><div style="flex:1"><label for="effect-b">足迹效果</label><select id="effect-b"></select></div><div style="flex:1"><label for="motion-b">动作</label><select id="motion-b"><option value="walking">行走</option><option value="standing">静止</option><option value="seated">入座</option></select></div><div style="flex:1"><label for="axis-b">走向</label><select id="axis-b"><option value="horizontal">左右往返</option><option value="vertical">上下往返</option></select></div></div></section>
+</div>
+<p class="footer">效果会在走过的位置短暂保留，然后自然淡出。<br><a href="index.html">回到小镇地图 →</a></p>
+</main>
+<script>const ctx=document.getElementById('effects-canvas').getContext('2d');</script>
+<script src="batch-03/actors.js"></script>
+<script src="member-effects.js"></script>
+<script src="footstep-effects.js"></script>
+<script>
+const trail=TownFootsteps.create();
+const walkers=[{role:'preview-a',sprite:0,icons:[],clock:0,y:56},{role:'preview-b',sprite:1,icons:[],clock:6,y:115}];
+for(const [index,suffix] of ['a','b'].entries()){
+  const select=document.getElementById(`effect-${suffix}`);
+  select.add(new Option('无足迹',''));
+  for(const item of TownFootsteps.list())select.add(new Option(item.label,item.id));
+  select.value=index===0?'mushrooms':'stars';
+}
+let elapsed=0,last,previewParticles=[];
+function render(now){
+  const dt=last===undefined?0:Math.min((now-last)/1000,.05);last=now;elapsed+=dt;
+  const entries=walkers.map((member,index)=>{
+    const suffix=index===0?'a':'b',motion=document.getElementById(`motion-${suffix}`).value;
+    member.footstepEffect=document.getElementById(`effect-${suffix}`).value;
+    member.travel=motion==='seated';if(motion==='walking')member.clock+=dt;
+    const horizontal=document.getElementById(`axis-${suffix}`).value==='horizontal';
+    const phase=horizontal?member.clock*26%500:member.clock*12%24;
+    const forward=phase<(horizontal?250:12);
+    const x=horizontal?(forward?35+phase:285-(phase-250)):160;
+    const y=horizontal?member.y:member.y-6+(forward?phase:24-phase);
+    const direction=horizontal?(forward?'right':'left'):(forward?'down':'up');
+    return {member,pose:{x:x/16,y:y/16,direction,moving:motion==='walking'}};
+  });
+  previewParticles=trail.update(entries,elapsed);
+  ctx.setTransform(3,0,0,3,0,0);ctx.imageSmoothingEnabled=false;
+  ctx.fillStyle='#98b17a';ctx.fillRect(0,0,320,140);
+  for(let y=4;y<140;y+=9)for(let x=6;x<320;x+=14){ctx.fillStyle=(x+y)%3?'#8da66c':'#a9bf87';ctx.fillRect(x+y%5,y,2,1);}
+  for(const y of [56,115]){ctx.fillStyle='#788e59';ctx.fillRect(0,y-8,320,21);ctx.fillStyle='#dcc9a4';ctx.fillRect(0,y-6,320,17);ctx.fillStyle='#eddbb6';ctx.fillRect(0,y-6,320,1);for(let x=0;x<320;x+=17){ctx.fillStyle='#c2ad88';ctx.fillRect(x+3,y+6,2,1);}}
+  TownFootsteps.draw(ctx,previewParticles,elapsed);
+  for(const {member,pose} of entries){
+    if(member.travel){const x=pose.x*16,y=pose.y*16;ctx.fillStyle='#79583e';ctx.fillRect(x-10,y,20,2);ctx.fillRect(x-8,y+2,2,5);ctx.fillRect(x+6,y+2,2,5);}
+    drawMember(member,pose,member.clock);
+  }
+  document.getElementById('status').textContent=`${TownFootsteps.list().length} 种可选效果 · 当前 ${previewParticles.length} 个足迹`;
+  requestAnimationFrame(render);
+}
+memberSprites.decode().then(()=>requestAnimationFrame(render)).catch(error=>{const status=document.getElementById('status');status.classList.add('error');status.textContent=`角色载入失败：${error.message}`;});
+</script></body></html>

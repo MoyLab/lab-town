@@ -4,7 +4,7 @@
 
 | 数据入口 | 公开字段 |
 |---|---|
-| site/member-status/roster.json | GitHub 用户 ID、角色 ID、公开显示名称、成员身份、预设角色编号和可选自定义形象开关，由维护者审核 |
+| site/member-status/roster.json | GitHub 用户 ID、角色 ID、公开显示名称、成员身份、预设角色编号、可选自定义形象、行走特效 `footstepEffect` 和空闲路线 `idleRoute`，由维护者审核 |
 | site/member-characters/<角色ID>.png | 可公开的透明自定义角色图集 |
 | site/member-status/<角色ID>.json | 活动类型、UTC 到期时间，项目活动可引用项目 ID |
 | site/town-catalog.json | 经过维护者审核的项目、论文、专利与资源 |
@@ -47,6 +47,8 @@
 在本地打开 site/index.html 检查地图预览。正式入口未接通时，可用现有角色、果园与地标演示验证视觉设计。提交前只暂存本次相关文件。用户授权提交后，由其身份创建 PR，合并结果以 Pages 部署为准。
 
 ## 成员状态自动发布
+
+行走特效使用登记表的 `footstepEffect` 字段选择注册 ID，例如 `mushrooms` 或 `stars`；删除字段即关闭。新效果按 [公共效果接口](footstep-effects.md) 和 [制作行走特效 Skill](../.agents/skills/create-footstep-effect/SKILL.md) 制作。效果代码与角色登记需维护者审核，不走下面的单文件活动状态自动合并流程。
 
 维护者通过 PR 登记 GitHub 数字用户 ID 和角色。成员还需要仓库写权限。工作流读取主分支的登记表，只处理本人的单文件状态 PR，并按经过校验的提交 SHA 合并。GitHub 的分支保护和必需审核仍会约束合并。工作流合并后显式启动 Pages 发布。如果合并成功但发布启动失败，可在 Actions 中手动运行 `Publish town`。
 

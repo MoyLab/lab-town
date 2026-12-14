@@ -12,7 +12,7 @@ def build(source, destination):
     shutil.copytree(
         source, destination,
         ignore=shutil.ignore_patterns(
-            "town-demo.js", "preview.html", "orchard-result.html",
+            "town-demo.js", "preview.html", "orchard-result.html", "effects-preview.html",
             "cat-preview.html", "local-cat*", "tea-preview.js", "tea-animation.js",
             "character-preview.html", "character-preview.js", "*.before-tea",
             "local-niangkou-sansan*", "*-prompt.txt", "*-source.png",
