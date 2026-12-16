@@ -129,10 +129,10 @@ test("live set_behavior rejects a removed destination without mutating state",()
  assert.equal(JSON.stringify(s.api.getCharacter("mario")),before);
 });
 function integrated({coffee=false,travel=false,presence}={}) {
- const context=vm.createContext({console,Image:class{},publishedProjectRoutes:new Map(),coffeeWindow:()=>coffee?12:null,
+ const context=vm.createContext({console,Image:class{},window:{addEventListener(){}},document:{querySelector:()=>null},publishedProjectRoutes:new Map(),coffeeWindow:()=>coffee?12:null,
   coffeePose:(member,pose)=>({...pose,x:20.6,y:27.3,moving:false,action:"coffee"}),
   publishedRidePose:()=>({x:45.55,y:24.1,direction:"down",moving:false,action:null})});
- for(const file of ["site/batch-03/actors.js","site/character-control.js","site/member-status.js"])vm.runInContext(fs.readFileSync(path.join(root,file),"utf8"),context);
+ for(const file of ["site/batch-03/actors.js","site/member-appearance.js","site/character-control.js","site/member-status.js"])vm.runInContext(fs.readFileSync(path.join(root,file),"utf8"),context);
  context.destinations=JSON.parse(fs.readFileSync(path.join(root,"site/character-destinations.json"),"utf8")).destinations;
  vm.runInContext('for (const d of destinations) characterController.registerDestination(d); publishedMembers.push({role:"mario",name:"Mario",memberType:"student",activities:[],presence:undefined});',context);
  context.presence=presence;
@@ -176,9 +176,9 @@ test("saved presence waits for destination loading while animation keeps renderi
  let resolveDestinations;
  const delayed=new Promise(resolve=>resolveDestinations=resolve);
  const status={activities:[],presence:{destinationId:"library",behavior:"stay",expiresAt:new Date(Date.now()+86400000).toISOString().replace(/\.\d{3}Z$/,"Z")}};
- const context=vm.createContext({console,Image:class{},location:{protocol:"http:"},publishedProjectRoutes:new Map(),coffeeWindow:()=>null,
+ const context=vm.createContext({console,Image:class{},window:{addEventListener(){}},document:{querySelector:()=>null},location:{protocol:"http:"},publishedProjectRoutes:new Map(),coffeeWindow:()=>null,
   fetch:async url=>url==="character-destinations.json"?delayed:{ok:true,json:async()=>url.endsWith("roster.json")?{1:{role:"mario",name:"Mario",memberType:"student"}}:status}});
- for(const file of ["site/batch-03/actors.js","site/character-control.js","site/member-status.js"])vm.runInContext(fs.readFileSync(path.join(root,file),"utf8"),context);
+ for(const file of ["site/batch-03/actors.js","site/member-appearance.js","site/character-control.js","site/member-status.js"])vm.runInContext(fs.readFileSync(path.join(root,file),"utf8"),context);
  const loading=vm.runInContext('loadPublishedMembers()',context);
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(vm.runInContext('TownCharacters.listCharacters().characters.length',context),0,"do not publish members until destination catalog has loaded");
@@ -231,4 +231,41 @@ test("cancel without explicit control leaves the existing automatic coffee visit
  s.run('publishedMemberPoses(.1,0)');
  assert.equal(s.run('TownCharacters.getCharacter("mario").character.position.action'),"coffee");
  assert.equal(s.run('characterController.useCoffee("mario",12)'),true);
+});
+
+function previewSession() {
+  const s = integrated();
+  s.run(`globalThis.parent=window;
+    memberPosePickers.set("mario", {select:{}, options:memberBasePoses, x:36, y:21.3});
+    publishedMemberPoses(0,0);`);
+  return s;
+}
+test("appearance preview pauses a journey and normal mode resumes it from the same point", () => {
+  const s = previewSession();
+  const op = s.run('TownCharacters.execute("mario",{action:"move_to",destinationId:"library"}).operation');
+  const before = s.run('publishedMemberPoses(1,0)[0].pose');
+  s.run('setMemberAppearancePreview("mario","sit")');
+  const preview = s.run('publishedMemberPoses(25,0)[0]');
+  assert.equal(preview.member.travel, true);
+  assert.equal(preview.pose.x, 36);
+  assert.equal(s.context.TownCharacters.getCharacter("mario").character.position.x, 36);
+  assert.equal(s.context.TownCharacters.getOperation(op.id).operation.state, "moving");
+  s.run('setMemberAppearancePreview("mario","normal")');
+  const resumed = s.run('publishedMemberPoses(25.1,0)[0].pose');
+  assert.ok(Math.hypot(resumed.x-before.x,resumed.y-before.y) <= .211);
+  s.run('publishedMemberPoses(45,0)');
+  assert.equal(s.context.TownCharacters.getOperation(op.id).operation.state, "completed");
+});
+test("a valid move exits the preview at the displayed point, while an invalid move keeps it", () => {
+  const s = previewSession();
+  s.run('setMemberAppearancePreview("mario","left"); publishedMemberPoses(1,0)');
+  const api = s.context.TownCharacters;
+  assert.equal(api.execute("mario",{action:"move_to",destinationId:"missing"}).ok, false);
+  assert.equal(s.run('memberPosePickers.get("mario").select.value'), "left");
+  assert.equal(api.execute("mario",{action:"return_home"}).ok, true);
+  assert.equal(s.run('memberPosePickers.get("mario").select.value'), "normal");
+  const first = s.run('publishedMemberPoses(1.1,0)[0].pose');
+  assert.ok(Math.hypot(first.x-36,first.y-21.3) <= .211);
+  const last = s.run('publishedMemberPoses(10,0)[0].pose');
+  assert.deepEqual([last.x,last.y],[33,20.7]);
 });

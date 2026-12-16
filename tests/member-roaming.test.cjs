@@ -6,10 +6,11 @@ const vm = require('node:vm');
 function loadMembers() {
   const context = vm.createContext({
     Image: class {},
+    window: { addEventListener() {} },
     publishedProjectRoutes: new Map(),
     coffeeWindow: () => null,
   });
-  for (const file of ['site/batch-03/actors.js', 'site/member-status.js']) {
+  for (const file of ['site/batch-03/actors.js', 'site/member-appearance.js', 'site/member-status.js']) {
     vm.runInContext(fs.readFileSync(file, 'utf8'), context);
   }
   return code => vm.runInContext(code, context);

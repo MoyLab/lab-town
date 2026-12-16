@@ -13,7 +13,12 @@ def build(source, destination):
     validate_site(source)
     shutil.copytree(
         source, destination,
-        ignore=shutil.ignore_patterns("town-demo.js", "preview.html", "effects-preview.html", "character-preview.html", "orchard-result.html"),
+        ignore=shutil.ignore_patterns(
+            "town-demo.js", "preview.html", "orchard-result.html", "effects-preview.html",
+            "cat-preview.html", "local-cat*", "tea-preview.js", "tea-animation.js",
+            "character-preview.html", "appearance-preview.html", "appearance-preview.js", "character-preview.js", "*.before-tea",
+            "local-niangkou-sansan*", "*-prompt.txt", "*-source.png",
+        ),
     )
     index = destination / "index.html"
     public_lines = []

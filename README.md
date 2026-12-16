@@ -11,6 +11,7 @@
 活动展示、游戏目的地和停留／闲逛可独立组合。Agent 使用 [control-character Skill](.agents/skills/control-character/SKILL.md)，例如“让我到图书馆写论文并闲逛两天，保留阅读状态，先本地预览”。角色形象和行走特效仍由各自创作 Skill 管理。
 
 - [本地人物控制面板](site/character-preview.html)：经上述 HTTP 服务打开，查询人物、移动、停留、返回和取消，查看当前页面的操作回执。
+- [角色形态预览](site/appearance-preview.html) 可查看娘口三三和 Rhein 的站姿、坐姿与专属动作。
 - [接口与扩展约定](docs/character-capabilities.md)：`TownCharacters` API、目的地注册与 CLI。运行 `python3 scripts/character-control.py capabilities` 或 `destinations` 发现能力和地点。
 - CLI 的 `plan` / `apply` 分别准备和写入本人状态意图，不自动提交或发布；公开更新仍通过本人单文件 PR。写入意图与地图中的实际抵达分开报告。
 

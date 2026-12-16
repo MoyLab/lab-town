@@ -132,7 +132,10 @@
     }
     function snapshot(member) {
       const state=stateFor(member), control=state.control?.mode==="explicit"?state.control:null;
-      return {role:member.role,name:member.name,activities:member.activities.filter(a=>Date.parse(a.expiresAt)||typeof a.expiresAt==="number").filter(a=>+new Date(a.expiresAt)>clock()).map(a=>({kind:a.kind,expiresAt:new Date(a.expiresAt).toISOString().replace(".000Z","Z"),...(a.projectId?{projectId:a.projectId}:{})})),position:state.pose?{...state.pose}:null,destinationId:control?.destinationId||null,behavior:control?.behavior||"auto",operationId:state.operationId};
+      const visiblePose = state.preview?.pose || state.pose;
+      return {role:member.role,name:member.name,activities:member.activities.filter(a=>Date.parse(a.expiresAt)||typeof a.expiresAt==="number").filter(a=>+new Date(a.expiresAt)>clock()).map(a=>({kind:a.kind,expiresAt:new Date(a.expiresAt).toISOString().replace(".000Z","Z"),...(a.projectId?{projectId:a.projectId}:{})})),position:visiblePose?{...visiblePose}:null,
+        ...(state.preview ? {previewMode: state.preview.member.poseAnimation} : {}),
+        destinationId:control?.destinationId||null,behavior:control?.behavior||"auto",operationId:state.operationId};
     }
     function receipt(role,action,state="completed",detail={}) {
       const operation={id:`character-${++serial}`,role,action,state,...detail};operations.set(operation.id,operation);stateFor(getMember(role)).operationId=operation.id;return operation;
@@ -194,8 +197,15 @@
       const destinationId=action==="return_home"?"town-square":command.destinationId, destination=destinations.get(destinationId);
       if(!destination)return failure("UNKNOWN_DESTINATION","目的地当前不可用。");
       if(!state.pose)return failure("CHARACTER_NOT_READY","角色尚未进入地图。");
-      const path=findPath(network(),xy(state.pose),destination.roamRoute[0]);
+      const start = state.preview?.pose || state.pose;
+      const path=findPath(network(),xy(start),destination.roamRoute[0]);
       if(!path)return failure("UNREACHABLE_DESTINATION","当前道路无法到达目的地。");
+      // A new journey leaves the preview only after the route has been validated.
+      if (state.preview) {
+        state.pose = {...start};
+        state.preview = null;
+        options.endPreview?.(role);
+      }
       cancelMoving(state,"replaced");
       const operation=receipt(role,action,path.some(p=>!same(p,xy(state.pose)))?"moving":"completed",{destinationId});
       state.control={mode:"explicit",destinationId,behavior:command.behavior||"stay",expiresAt:command.expiresAt?Date.parse(command.expiresAt):null,path,index:0,roamTime:0,operationId:operation.id,
@@ -220,6 +230,7 @@
             if(!result.ok)receipt(member.role,"move_to","failed",{destinationId:saved.destinationId,error:result.error});
           }
         }
+        state.preview = entry.preview || null;
         let control=state.control;
         // Activities can change or expire while we walk back. Rejoin the current
         // automatic route/seat, not the obsolete route captured by cancel.
@@ -233,6 +244,8 @@
           const operation=operations.get(control.operationId);if(operation){operation.state="failed";operation.error={code:"UNKNOWN_DESTINATION",message:"目的地已不可用。"};}
           release(state,"unavailable");control=state.control;
         }
+        // Keep the real route and expiry clock, but spend no walking time in a pose preview.
+        if (state.preview) return state.preview;
         if(!control) {if(actual)state.pose={...actual,moving:!!actual.moving,action:actual.action||null};return entry;}
         let remaining=dt, pose={...state.pose,moving:false,action:null};
         while(control.index<control.path.length) {
