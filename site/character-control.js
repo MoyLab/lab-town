@@ -132,10 +132,11 @@
     }
     function snapshot(member) {
       const state=stateFor(member), control=state.control?.mode==="explicit"?state.control:null;
-      const visiblePose = state.preview?.pose || state.pose;
+      const visiblePose = state.visit?.pose || state.preview?.pose || state.pose;
       return {role:member.role,name:member.name,activities:member.activities.filter(a=>Date.parse(a.expiresAt)||typeof a.expiresAt==="number").filter(a=>+new Date(a.expiresAt)>clock()).map(a=>({kind:a.kind,expiresAt:new Date(a.expiresAt).toISOString().replace(".000Z","Z"),...(a.projectId?{projectId:a.projectId}:{})})),position:visiblePose?{...visiblePose}:null,
         ...(state.preview ? {previewMode: state.preview.member.poseAnimation} : {}),
-        destinationId:control?.destinationId||null,behavior:control?.behavior||"auto",operationId:state.operationId};
+        ...(state.visit ? {regionId:state.visit.id} : {}),
+        destinationId:control?.destinationId||null,behavior:state.visit?.behavior||control?.behavior||"auto",operationId:state.operationId};
     }
     function receipt(role,action,state="completed",detail={}) {
       const operation={id:`character-${++serial}`,role,action,state,...detail};operations.set(operation.id,operation);stateFor(getMember(role)).operationId=operation.id;return operation;
@@ -152,6 +153,30 @@
       const escapeSegments=state.control?.escapeSegments;
       state.control=path?{mode:"rejoining",path,index:0,targetPhase:target.phase,routeKey:JSON.stringify(legacy.route),riding:legacy.riding,rideTarget:legacy.riding?target.point:null,escapeSegments}:null;
       if(state.pose)state.pose={...state.pose,moving:false,action:null};
+    }
+    // Region routes are local to the atlas. Keep the town's road graph and
+    // the coordinates used to leave the square independent of those routes.
+    function visitRegion(role,id,route) {
+      const member=getMember(role);
+      if(!member || !route.length)return;
+      const state=stateFor(member);
+      cancelMoving(state,"teleported");
+      state.control=null;
+      state.operationId=null;
+      const square=destinations.get("town-square")?.roamRoute[0];
+      if(square)state.pose={x:square[0],y:square[1],direction:"down",moving:false,action:null};
+      state.visit={id,route,elapsed:0,behavior:"roam",pose:sample(route,0)};
+      state.lastTime=time;
+    }
+    function regionEntry(state,entry,dt) {
+      const visit=state.visit;
+      if(!state.preview && visit.behavior==="roam")visit.elapsed+=dt;
+      const pose=sample(visit.route,visit.elapsed);
+      if(state.preview || visit.behavior==="stay")pose.moving=false;
+      if(state.preview)pose.direction=state.preview.pose.direction;
+      visit.pose=pose;
+      const member=state.preview?.member || {...entry.member,travel:false};
+      return {member,pose};
     }
     function expiry(value,required=false) {
       if(value===undefined)return required?failure("INVALID_EXPIRY","请提供 UTC 到期时间。"):null;
@@ -175,11 +200,20 @@
         const operation=receipt(role,action);redraw();return {ok:true,operation:copy(operation)};
       }
       if(action==="cancel") {
-        if(state.control?.mode==="explicit")release(state,"cancelled");
+        if(state.visit || state.control?.mode==="explicit") {
+          state.visit=null;
+          release(state,"cancelled");
+        }
         const operation=receipt(role,action);redraw();return {ok:true,operation:copy(operation)};
       }
       if(action==="set_behavior") {
         if(!command.behavior)return failure("INVALID_BEHAVIOR","请指定行为。");
+        if(state.visit) {
+          state.visit.behavior=command.behavior;
+          const operation=receipt(role,action);
+          redraw();
+          return {ok:true,operation:copy(operation)};
+        }
         if(state.control?.mode!=="explicit"||(state.control.expiresAt&&state.control.expiresAt<=clock()))return failure("NO_PRESENCE","请先设置有效的目的地控制。");
         const control=state.control;
         if(command.behavior==="stay") {
@@ -197,7 +231,7 @@
       const destinationId=action==="return_home"?"town-square":command.destinationId, destination=destinations.get(destinationId);
       if(!destination)return failure("UNKNOWN_DESTINATION","目的地当前不可用。");
       if(!state.pose)return failure("CHARACTER_NOT_READY","角色尚未进入地图。");
-      const start = state.preview?.pose || state.pose;
+      const start = state.visit ? state.pose : state.preview?.pose || state.pose;
       const path=findPath(network(),xy(start),destination.roamRoute[0]);
       if(!path)return failure("UNREACHABLE_DESTINATION","当前道路无法到达目的地。");
       // A new journey leaves the preview only after the route has been validated.
@@ -206,6 +240,7 @@
         state.preview = null;
         options.endPreview?.(role);
       }
+      state.visit=null;
       cancelMoving(state,"replaced");
       const operation=receipt(role,action,path.some(p=>!same(p,xy(state.pose)))?"moving":"completed",{destinationId});
       state.control={mode:"explicit",destinationId,behavior:command.behavior||"stay",expiresAt:command.expiresAt?Date.parse(command.expiresAt):null,path,index:0,roamTime:0,operationId:operation.id,
@@ -231,6 +266,7 @@
           }
         }
         state.preview = entry.preview || null;
+        if(state.visit)return regionEntry(state,entry,dt);
         let control=state.control;
         // Activities can change or expire while we walk back. Rejoin the current
         // automatic route/seat, not the obsolete route captured by cancel.
@@ -278,7 +314,7 @@
       execute,
       getOperation:id=>operations.has(id)?{ok:true,operation:copy(operations.get(id))}:failure("UNKNOWN_OPERATION","找不到这项操作。"),
     };
-    return {api,update,registerDestination,useCoffee(role,elapsed){const state=states.get(role);if(state&&elapsed===null)state.suppressCoffee=false;return !state?.suppressCoffee;},removeDestination:id=>destinations.delete(id),timeFor(role,rawTime,route){const offset=states.get(role)?.offset;return rawTime+(offset?.routeKey===JSON.stringify(route)?offset.value:0);}};
+    return {api,update,visitRegion,registerDestination,useCoffee(role,elapsed){const state=states.get(role);if(state&&elapsed===null)state.suppressCoffee=false;return !state?.suppressCoffee;},removeDestination:id=>destinations.delete(id),timeFor(role,rawTime,route){const offset=states.get(role)?.offset;return rawTime+(offset?.routeKey===JSON.stringify(route)?offset.value:0);}};
   }
   root.TownCharacterControl={create};
 })(globalThis);

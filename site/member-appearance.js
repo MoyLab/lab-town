@@ -55,14 +55,14 @@ function paintMemberAnimation(context,image,action,timeMs,x,y,size=54,mirror=fal
   context.restore();
 }
 
-function drawMemberSpecialAnimation(member,pose,time) {
+function drawMemberSpecialAnimation(member,pose,time,context=ctx) {
   if(member.animationSet!=='calico' || member.travel)return false;
   const action=memberAppearanceActions.find(item=>item.id===member.poseAnimation);
   const image=action && member.animationImages?.[action.sheet];
   if(!image)return false;
   const x=Math.round(pose.x*16),y=Math.round(pose.y*16);
-  ctx.fillStyle='#6d71465c';ctx.beginPath();ctx.ellipse(x,y,15,3,0,0,Math.PI*2);ctx.fill();
-  paintMemberAnimation(ctx,image,action,time*1000,x-27,y-(action.sheet==='sleep'?46:52),54,
+  context.fillStyle='#6d71465c';context.beginPath();context.ellipse(x,y,15,3,0,0,Math.PI*2);context.fill();
+  paintMemberAnimation(context,image,action,time*1000,x-27,y-(action.sheet==='sleep'?46:52),54,
     action.id==='carry' && pose.direction==='left');
   return true;
 }

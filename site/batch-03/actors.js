@@ -34,25 +34,25 @@ function routePosition(route, time) {
   }
 }
 
-function statusIcon(index,x,y,size) {
+function statusIcon(index,x,y,size,context=ctx) {
   const extra=index>=iconFrames.length;
   const [sx,sy,sw,sh]=extra?extraFrames[index-iconFrames.length]:iconFrames[index];
   const scale=size/Math.max(sw,sh);
   const w=Math.round(sw*scale),h=Math.round(sh*scale);
-  ctx.drawImage(extra?extraLandmarks:statusIcons,sx,sy,sw,sh,Math.round(x-w/2),Math.round(y-h/2),w,h);
+  context.drawImage(extra?extraLandmarks:statusIcons,sx,sy,sw,sh,Math.round(x-w/2),Math.round(y-h/2),w,h);
 }
 
-function drawMember(member,pose,time) {
+function drawMember(member,pose,time,context=ctx) {
   const factor=typeof memberScale==='function'?memberScale(member):1;
   const x=Math.round(pose.x*16),y=Math.round(pose.y*16);
-  ctx.save();ctx.translate(x,y);ctx.scale(factor,factor);ctx.translate(-x,-y);
+  context.save();context.translate(x,y);context.scale(factor,factor);context.translate(-x,-y);
   try {
-    if(typeof drawMemberSpecialAnimation!=='function' || !drawMemberSpecialAnimation(member,pose,time))
-      drawMemberBase(member,pose,time);
-  } finally {ctx.restore();}
+    if(typeof drawMemberSpecialAnimation!=='function' || !drawMemberSpecialAnimation(member,pose,time,context))
+      drawMemberBase(member,pose,time,context);
+  } finally {context.restore();}
 }
 
-function drawMemberBase(member,pose,time) {
+function drawMemberBase(member,pose,time,context=ctx) {
   const x=Math.round(pose.x*16),y=Math.round(pose.y*16);
   const row={down:0,left:1,right:2,up:3}[pose.direction];
   const [sx,sy,sw,sh]=memberFrames[row][member.sprite] || memberFrames[row][0];
@@ -62,14 +62,14 @@ function drawMemberBase(member,pose,time) {
   const step=pose.moving?Math.sin(time*20):0;
   const bob=pose.moving?Math.round((1-Math.abs(step))*1.5):0;
   const pixels=(color,left,top,w,h)=>{
-    ctx.fillStyle=color;
-    ctx.fillRect(x-8+left,y-height+top,w,h);
+    context.fillStyle=color;
+    context.fillRect(x-8+left,y-height+top,w,h);
   };
   if (!member.travel) {
-    ctx.fillStyle="#6d71465c";
-    ctx.beginPath();
-    ctx.ellipse(x,y,9,3,0,0,Math.PI*2);
-    ctx.fill();
+    context.fillStyle="#6d71465c";
+    context.beginPath();
+    context.ellipse(x,y,9,3,0,0,Math.PI*2);
+    context.fill();
   }
   const left=-Math.round(width/2);
   if (member.characterImage) {
@@ -78,12 +78,12 @@ function drawMemberBase(member,pose,time) {
     const column=member.travel || !pose.moving ? 0 : 1+Math.floor(time*8)%2;
     const frameRow=member.travel ? 4 : row;
     const anchor=Math.round(60*size/tile);
-    ctx.drawImage(member.characterImage,column*tile,frameRow*tile,tile,tile,
+    context.drawImage(member.characterImage,column*tile,frameRow*tile,tile,tile,
       x-Math.round(size/2),y-anchor,size,size);
   } else if(member.travel) {
     const torso=Math.round(sh*.7);
     const drawn=Math.round(torso*scale);
-    ctx.drawImage(memberSprites,sx,sy,sw,torso,x+left,y-drawn,width,drawn);
+    context.drawImage(memberSprites,sx,sy,sw,torso,x+left,y-drawn,width,drawn);
   } else if(pose.moving) {
     const upper=Math.round(sh*.76);
     const upperHeight=Math.round(upper*scale);
@@ -97,13 +97,13 @@ function drawMemberBase(member,pose,time) {
     for(const [sourceX,sourceWidth,destX,destWidth,sign] of [
       [sx,split,left,half,1],[sx+split,sw-split,left+half,width-half,-1],
     ]) {
-      ctx.drawImage(memberSprites,sourceX,sy+upper,sourceWidth,sh-upper,
+      context.drawImage(memberSprites,sourceX,sy+upper,sourceWidth,sh-upper,
         x+destX+stride*sign,top+upperHeight-2-Math.max(0,lift*sign),
         destWidth,legHeight+2);
     }
-    ctx.drawImage(memberSprites,sx,sy,sw,upper,x+left,top,width,upperHeight);
+    context.drawImage(memberSprites,sx,sy,sw,upper,x+left,top,width,upperHeight);
   } else {
-    ctx.drawImage(memberSprites,sx,sy,sw,sh,x+left,y-height,width,height);
+    context.drawImage(memberSprites,sx,sy,sw,sh,x+left,y-height,width,height);
   }
   if(pose.action) {
     const beat=Math.floor(time*3)%2;
@@ -142,9 +142,9 @@ function drawMemberBase(member,pose,time) {
     const firstX=x-(count-1)*spacing/2;
     const iconY=y-height-10;
     if(writing) {
-      ctx.drawImage(seedlingIcon,387,367,559,531,firstX-size/2,iconY-size/2,size,size);
+      context.drawImage(seedlingIcon,387,367,559,531,firstX-size/2,iconY-size/2,size,size);
     }
-    member.icons.forEach((icon,i)=>statusIcon(icon,firstX+(i+Number(writing))*spacing,iconY,size));
+    member.icons.forEach((icon,i)=>statusIcon(icon,firstX+(i+Number(writing))*spacing,iconY,size,context));
   }
 }
 

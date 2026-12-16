@@ -269,3 +269,39 @@ test("a valid move exits the preview at the displayed point, while an invalid mo
   const last = s.run('publishedMemberPoses(10,0)[0].pose');
   assert.deepEqual([last.x,last.y],[33,20.7]);
 });
+
+test("a region uses its own route, preserves activity and resumes from the plaza",()=>{
+  const s=setup(), read=()=>s.api.getCharacter("mario").character;
+  s.api.execute("mario",{action:"set_activity",kind:"writing",expiresAt:"2026-12-12T00:00:00Z"});
+  const pending=s.api.execute("mario",command).operation;
+  s.engine.visitRegion("mario","papers",[[80,44],[85,44]]);
+  const first=advance(s,.5);
+  assert.equal(s.api.getOperation(pending.id).operation.state,"cancelled");
+  assert.equal(read().regionId,"papers");
+  assert.equal(read().activities[0].kind,"writing");
+  assert.ok(first.x>80 && first.x<85);
+  assert.equal(s.api.execute("mario",{...command,destinationId:"unknown"}).ok,false);
+  assert.equal(read().regionId,"papers");
+  s.api.execute("mario",{action:"set_behavior",behavior:"stay"});
+  assert.equal(advance(s,4).x,first.x);
+  assert.equal(read().position.moving,false);
+  s.api.execute("mario",{action:"set_behavior",behavior:"roam"});
+  assert.ok(advance(s,5).x>first.x);
+  assert.equal(s.api.execute("mario",command).ok,true);
+  assert.equal(read().regionId,undefined);
+  assert.equal(read().position.x,0);
+  assert.equal(advance(s,12).x,5);
+});
+test("shape previews pause a district walk in place and cancel restores the town",()=>{
+  const s=setup();
+  s.engine.visitRegion("mario","tools",[[70,42],[79,42]]);
+  const first=advance(s,1);
+  s.entry.preview={member:{...s.member,poseAnimation:"sit"},pose:{x:33,y:21,direction:"down",moving:false}};
+  assert.equal(advance(s,6).x,first.x);
+  assert.equal(s.api.getCharacter("mario").character.previewMode,"sit");
+  delete s.entry.preview;
+  assert.ok(advance(s,6.1).x>first.x);
+  s.api.execute("mario",{action:"cancel"});
+  assert.equal(s.api.getCharacter("mario").character.regionId,undefined);
+  assert.ok(advance(s,7).x<=2);
+});

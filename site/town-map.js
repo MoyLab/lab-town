@@ -615,6 +615,7 @@ function drawDistrict(side) {
 }
 const memberFootsteps = TownFootsteps.create();
 function render() {
+  if (window.TownAtlas?.drawRegion(seconds)) return;
   ctx.clearRect(0,0,town.width,town.height);
   ctx.save();
   ctx.translate(centralOffset,0);
@@ -659,12 +660,13 @@ function render() {
   ctx.restore();
 }
 function animate(now) {
-  if(previousFrame!==undefined) seconds+=Math.min((now-previousFrame)/1000,.05);
+  if(previousFrame!==undefined && !window.TownAtlas?.frozen()) seconds+=Math.min((now-previousFrame)/1000,.05);
   previousFrame=now;
   render();
   frameId=requestAnimationFrame(animate);
 }
 function setMotion() {
+  window.TownAtlas?.syncMotion?.();
   motion.textContent=paused?"播放动画":"暂停动画";
   motion.setAttribute("aria-pressed",String(paused));
   cancelAnimationFrame(frameId);
@@ -704,7 +706,10 @@ Promise.all([loadTownCatalog(),terrain.decode(),objects.decode(),statusIcons.dec
     installMapEditor();
   }
   render();
-  loadPublishedMembers().then(render);
+  loadPublishedMembers().then(() => {
+    render();
+    window.TownAtlas?.start({projects, outputs, resources}, publishedMembers, toolSites);
+  });
   planSelector?.addEventListener("change",()=>{
     planView=planSelector.value;
     expandButton.disabled=planView!=="current" || expansion===2;

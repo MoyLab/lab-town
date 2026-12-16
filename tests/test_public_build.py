@@ -20,6 +20,15 @@ class PublicBuildTest(unittest.TestCase):
             self.assertIn('character-control.js', index)
             self.assertTrue((target / 'character-destinations.json').is_file())
             self.assertNotIn('town-demo.js', index)
+            self.assertIn('id="open-atlas"', index)
+            self.assertNotIn('atlas/examples.js', index)
+            self.assertFalse((target / 'atlas/examples.js').exists())
+            for script in ['regions', 'journey', 'teleport', 'atlas']:
+                self.assertIn(f'atlas/{script}.js', index)
+                self.assertTrue((target / f'atlas/{script}.js').is_file())
+            for asset in ['valley', 'papers', 'patents', 'projects', 'resources', 'tools', 'travel']:
+                self.assertTrue((target / f'atlas/assets/{asset}-map.webp').is_file())
+            self.assertTrue((target / 'atlas/assets/teleport-spire.png').is_file())
             for name in ['member-appearance.js', 'member-characters/member-334454412.png',
                          'member-characters/member-334454412-tea.png', 'member-characters/member-334454412-sleep.png',
                          'member-characters/member-53003663.png']:

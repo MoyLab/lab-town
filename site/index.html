@@ -3,13 +3,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>moylab · 实验室小镇</title>
+<link rel="stylesheet" href="atlas/atlas.css">
+<link rel="stylesheet" href="atlas/teleport.css">
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:#f4ecdb;color:#352c20;font:16px system-ui,sans-serif}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 5vw}
+body>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 5vw}
 h1{margin:0;font-size:clamp(18px,4vw,25px)}
-.controls{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}button{background:#fff8e9;color:inherit;border:1px solid #a79570;border-radius:8px;min-width:40px;min-height:40px;font:inherit;cursor:pointer}
-main{position:relative;flex:1;min-height:300px;overflow:hidden;background:#465c35;touch-action:none;cursor:grab}
-main:active{cursor:grabbing}
+.controls{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}body>header button,#editor-panel button{background:#fff8e9;color:inherit;border:1px solid #a79570;border-radius:8px;min-width:40px;min-height:40px;font:inherit;cursor:pointer}
+body>main{position:relative;flex:1;min-height:300px;overflow:hidden;background:#465c35;touch-action:none;cursor:grab}
+body>main:active{cursor:grabbing}
 .world{position:absolute;top:0;left:0;width:1440px;height:1168px;transform-origin:0 0;pointer-events:none}
 canvas{image-rendering:pixelated;display:block;user-select:none}
 .tool-link{position:absolute;pointer-events:auto;display:flex;align-items:flex-end;justify-content:center;text-decoration:none;cursor:pointer;color:#563a25}
@@ -40,11 +42,21 @@ canvas{image-rendering:pixelated;display:block;user-select:none}
 }
 .destination-menu button{justify-content:flex-start;width:100%;min-height:32px;background:transparent;box-shadow:none}
 .destination-menu button+button{border-top:1px solid #d7ab72}
-@media(max-width:660px){header{flex-wrap:wrap}.pixel-toolbar{justify-content:flex-start}}
+.pixel-toolbar #more-tools{display:none}
+@media(max-width:660px){
+  body>header{flex-wrap:wrap;gap:5px;padding:6px 12px 10px}
+  .brand img{height:38px}
+  .pixel-toolbar{justify-content:flex-start}
+  .pixel-toolbar #more-tools{display:inline-flex}
+  .pixel-toolbar:not(.expanded)>:not(#open-atlas,#atlas-traveler,#more-tools){display:none}
+}
 </style>
 <header>
   <h1 class="brand"><img src="moylab-parchment.svg" alt="moylab" width="98" height="35"></h1>
   <div class="controls pixel-toolbar" aria-label="地图操作">
+    <button type="button" id="open-atlas" aria-label="打开世界地图" aria-keyshortcuts="M" disabled><canvas class="tool-icon" width="9" height="9" data-icon="map" aria-hidden="true"></canvas>世界地图 <kbd>M</kbd></button>
+    <select id="atlas-traveler" aria-label="旅行角色" hidden></select>
+    <button type="button" id="more-tools" aria-expanded="false">更多操作</button>
     <button type="button" id="editor-toggle" aria-pressed="false">地图编辑</button><!-- local-demo -->
     <button type="button" id="out" aria-label="缩小">−</button>
     <button type="button" id="in" aria-label="放大">＋</button>
@@ -95,6 +107,8 @@ canvas{image-rendering:pixelated;display:block;user-select:none}
     <nav id="tool-links" aria-label="公开工具建筑"></nav>
   </div>
 </main>
+<div id="atlas-app"></div>
+<dialog id="atlas-dialog" aria-labelledby="dialog-title"></dialog>
 <script>
 const map = document.querySelector("main");
 const image = document.getElementById("town-canvas");
@@ -128,6 +142,12 @@ function zoom(factor, px = map.clientWidth / 2, py = map.clientHeight / 2) {
   scale = next;
   draw();
 }
+document.getElementById("more-tools").onclick = event => {
+  const button = event.currentTarget;
+  const expanded = button.parentElement.classList.toggle("expanded");
+  button.setAttribute("aria-expanded", String(expanded));
+  button.textContent = expanded ? "收起操作" : "更多操作";
+};
 document.querySelector("#out").onclick = () => zoom(0.8);
 document.querySelector("#in").onclick = () => zoom(1.25);
 document.querySelector("#reset").onclick = reset;
@@ -168,7 +188,7 @@ map.addEventListener("wheel", event => {
   zoom(event.deltaY < 0 ? 1.15 : 1 / 1.15, event.clientX - bounds.left, event.clientY - bounds.top);
 }, {passive:false});
 map.addEventListener("pointerdown", event => {
-  if (!event.isPrimary || event.button !== 0 || event.target.closest(".tool-link")) return;
+  if (!event.isPrimary || event.button !== 0 || event.target.closest(".tool-link, button")) return;
   if(!panKey && editorPlace(event)) {map.focus({preventScroll:true});return;}
   drag = {id:event.pointerId, x:event.clientX, y:event.clientY};
   map.setPointerCapture(event.pointerId);
@@ -216,5 +236,10 @@ resetView();
 <script src="member-status.js"></script>
 <script src="member-effects.js"></script>
 <script src="footstep-effects.js"></script>
+<script src="atlas/examples.js"></script><!-- local-demo -->
+<script id="town-region-data" src="atlas/regions.js"></script>
+<script src="atlas/journey.js"></script>
+<script src="atlas/teleport.js"></script>
+<script src="atlas/atlas.js"></script>
 <script src="town-map.js?v=town-canvas"></script>
 </html>
