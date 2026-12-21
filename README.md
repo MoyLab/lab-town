@@ -8,7 +8,7 @@
 
 - site/ 保存地图、素材、角色与活动演示。
 - 地图编辑器的改动先保存在浏览器，导出的 JSON 可用于提交布局改动。
-- 本地演示包含示例角色、项目、成果、资源分享和地图编辑。正式地图保留空农田、未挂果的果园、公共建筑和工具链接，成员状态从公开数据读取。
+- 本地演示包含示例角色、项目、成果、资源分享和地图编辑。正式地图保留空农田、未挂果的果园、公共建筑和美术登记。工具链接、成员活动和成果都从签名快照读取。
 
 ## 人物能力与 Agent Skill
 
@@ -17,7 +17,7 @@
 - [本地人物控制面板](site/character-preview.html)：经上述 HTTP 服务打开，查询人物、移动、停留、返回和取消，查看当前页面的操作回执。
 - [角色形态预览](site/appearance-preview.html) 可查看娘口三三和 Rhein 的站姿、坐姿与专属动作。
 - [接口与扩展约定](docs/character-capabilities.md)：`TownCharacters` API、目的地注册与 CLI。运行 `python3 scripts/character-control.py capabilities` 或 `destinations` 发现能力和地点。
-- CLI 的 `plan` / `apply` 分别准备和写入本人状态意图，不自动提交或发布；公开更新仍通过本人单文件 PR。写入意图与地图中的实际抵达分开报告。
+- CLI 的 `plan` / `apply` 用于本地预览。公开状态由本人在 Core 确认，统一通过签名快照更新。不要提交个人状态文件。
 
 ## 角色行走特效
 
@@ -28,5 +28,7 @@
 - [create-footstep-effect Skill](.agents/skills/create-footstep-effect/SKILL.md)：对 Agent 说“使用 create-footstep-effect，给我的角色制作蓝色星星足迹，先预览”。
 
 ## GitHub Pages
+
+正式站点独立运行，仅消费[签名公开数据](docs/public-pages.md)。首次切换前请配置发布公钥并导出首份快照。未配置公钥且尚无快照时只展示静态场景和已公开的美术登记，业务目录为空。
 
 在仓库的 Settings → Pages 将 Source 选为 GitHub Actions。合并到 `main` 后，工作流构建并发布正式地图。演示角色、控件和演示页面仅用于本地预览。要在本地检查与公开站点一致的版本，可运行 `python .github/build-pages.py <新目录>`，再用 HTTP 服务打开该目录。

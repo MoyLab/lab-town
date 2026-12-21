@@ -4,14 +4,14 @@
 
 日常控制使用 [control-character Skill](../.agents/skills/control-character/SKILL.md)。创建人物、修改形象和制作足迹分别沿用 [create-character](../.agents/skills/create-character/SKILL.md)、[edit-character](../.agents/skills/edit-character/SKILL.md) 和 [create-footstep-effect](../.agents/skills/create-footstep-effect/SKILL.md)。这些创作能力不需要重复实现状态、移动或粒子引擎。
 
-## 两种执行方式
+## 两种本地预览方式
 
 | 入口 | 作用 | 成功表示什么 |
 |---|---|---|
 | `python3 scripts/character-control.py` | 查询能力、准备或写入本人状态文件 | `planned` 为计划，`written` 为本地写入 |
 | `TownCharacters` / 本地控制面板 | 控制当前页面中的人物，读取实际姿态与操作回执 | `moving` 为正在前往，`completed` 为该操作已完成 |
 
-个人文件经过 PR 和 Pages 发布后，浏览器才读取公开意图。保存、提交或发布不证明所有访客页面中的人物已经抵达。纯浏览器控制不持久化；本地控制面板也不会进入正式构建。
+个人文件只供本地演示。正式角色安排使用 Core 的 `character.plan`。本人在确认页选择本次分享后，公开意图由统一发布器同步。保存、提交或发布不证明所有访客页面中的人物已经抵达。本地控制面板不会进入正式构建。
 
 在仓库根目录运行 `python3 -m http.server 8000 --directory site`，打开 [本地控制面板](http://127.0.0.1:8000/character-preview.html)。选择人物和目的地后操作，面板使用与地图相同的 API。足迹仍只在实际行走时产生。暂停地图动画时，控制路径也暂停。
 
@@ -109,4 +109,4 @@ TownCharacters.getOperation(result.operation.id);
 
 构建和合并允许保留语法合法、但已不可用的历史目的地意图，避免旧状态阻止项目撤回。运行时遇到不可用目标会报告失败并恢复自动行为；CLI 新发起的移动必须命中当前可用列表，否则整个批处理零写入。不得擅自猜另一个目的地代替失败目标。
 
-新增动作应一起扩展运行时与 CLI 命令校验、`capabilities` 的发现结果及相应行为测试，再更新控制 Skill；不要仅在 Skill 中发明未实现的动作。新增视觉能力继续走对应创作 Skill。公开文件与可信单文件 PR 规则见[数据约定](town-skill-data.md#成员状态自动发布)。
+新增动作应一起扩展运行时与 CLI 命令校验、`capabilities` 的发现结果及相应行为测试，再更新控制 Skill。新增视觉能力继续走对应创作 Skill。公开信息见[签名快照](public-pages.md)。

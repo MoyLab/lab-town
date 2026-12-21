@@ -21,7 +21,7 @@
 - [人物面板](../site/character-preview.html)和主地图同步选择旅行角色。默认沿用 Mario，未登记时使用第一位在册成员。旅行仅对当前页面生效。
 - 进入地区会取消尚未完成的镇内步行并开始地区闲逛，保留活动与形态。停留、闲逛和形态预览使用同一控制器。恢复正常形态后继续行走。
 - 在地区点击“小镇”或取消控制，会回到广场并接回自动路线。下发新的镇内目的地会从广场出发。单纯打开并收起总图会保留原路线。
-- `TownAtlas.listRegions()` 提供地区 ID 和名称，`TownCharacters.getCharacter(role).character.regionId` 表示当前地区。地区使用独立坐标，镇内继续使用 `destinationId`。只有登记过的镇内目的地可写入公开状态文件。
+- `TownAtlas.listRegions()` 提供地区 ID 和名称，`TownCharacters.getCharacter(role).character.regionId` 表示当前地区。地区使用独立坐标，镇内继续使用 `destinationId`。公开地点来自签名快照。跨区地点作为到访计划展示。
 - `#atlas`、`#region/papers`、`#building/papers` 和 `#item/<地区ID>/<条目ID>` 可直接访问。分享链接只定位视图，个人操作不会随链接传播。
 
 ## 扩展

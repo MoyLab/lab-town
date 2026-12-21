@@ -9,11 +9,13 @@ description: 控制实验室小镇人物的活动展示、游戏目的地和停�
 
 ## 选择执行范围
 
+真实业务先走下方内网流程。下列演示指令只用于模拟数据。
+
 - **当前浏览器预览**：打开本地 `character-preview.html`，通过面板选择人物、目的地、动作并查看回执。该页面调用 `TownCharacters`，会话结束后不保存。Agent 使用浏览器可见控件，不通过隐藏状态注入命令；普通界面的数据不足时，改用 CLI 准备意图。
-- **准备持久化意图**：使用 `scripts/character-control.py` 的 `plan` / `apply`。先按[角色前置检查](../../../docs/town-skill-data.md#角色前置检查)用 `gh api user --jq .id` 与最新 `main` 的登记表核对本人绑定，再读取本地状态。待合并入驻可继续本地角色预览，但不能称为已公开绑定或据此发布个人状态。
+- **本地保存演示意图**：使用 `scripts/character-control.py` 的 `plan` / `apply`。先按[角色前置检查](../../../docs/town-skill-data.md#角色前置检查)用 `gh api user --jq .id` 与最新 `main` 的登记表核对本人绑定，再读取本地状态。待合并入驻可继续本地角色预览，但不能称为已公开绑定或据此发布个人状态。
 - **公开发布**：仅当用户明确要求更新公开地图时，按下方发布流程继续。制作工程、预览效果或保存本地文件不代表授权发布新的个人活动。
 
-## 执行动作
+## 本地演示动作
 
 1. 先运行 `python3 scripts/character-control.py capabilities` 和 `destinations`；用 `inspect --role <已核实角色ID>` 读取现有活动与意图。本地预览从人物、目的地下拉列表发现可选项。不要凭昵称猜角色 ID。需要前往论文樱谷等[世界地图地区](../../../docs/world-atlas.md)时，在当前浏览器面板中选角色，点“世界地图 · 传送”并选择地标。核对抵达提示后可停留或闲逛。跨区旅行只在本次会话生效，地区 ID 不写入公开地点意图。
 2. 将请求组合成 JSON 命令数组，交给同一个 CLI。活动 `study`、`writing`、`project`、`travel` 可并存，每种最多一项。只改用户提到的活动，移动不清活动；项目引用先核对目录。时间按用户语境解析，未说明时使用北京时间，保存为 UTC `Z` 秒精度且不超过 30 天。持久化移动和返回需要截止时间；只有无法从上下文确定时再问。游戏目的地不包含真实地理定位。
@@ -34,7 +36,7 @@ description: 控制实验室小镇人物的活动展示、游戏目的地和停�
 
 ## 公开发布与创作分工
 
-从最新 `main` 建 `codex/member-status/<role>-<唯一后缀>` 分支，重新计划并写入，只提交 `site/member-status/<role>.json`。不要把代码、素材、登记表或其他成员文件放入状态 PR。采用宿主的 PR 约定（默认草稿）；草稿不会自动合并，未获授权时不自行改成可合并状态。用户已明确授权对应发布步骤时沿用授权。核对 `Merge member status` 与 `Publish town` 结果后，分别报告待审核、已合并或已发布；失败时保留可复查结果，不反复改权限或绕过可信校验。
+真实状态使用内网 Core。用 `lab.me`、`lab.capabilities` 核对身份与授权，通过 `world.places`、`character.get` 读取地点和版本，使用 `character.plan` 预演。通过 `lab.handoff` 的 `character.share` 指引本人在确认页选择是否分享。没有内网工具时只做本地预览，不能把真实状态写进仓库。不要代为勾选、签名、提交个人状态或直接发布。公开展示以签名快照和 Pages 的部署结果为准。
 
 - 新人物或尚无公开绑定：转[创建角色](../create-character/SKILL.md)。
 - 发型、服装、昵称、图集：转[修改角色](../edit-character/SKILL.md)。
