@@ -94,7 +94,7 @@ function routeForActivities(kinds, projectId, idleRouteName) {
 async function loadCharacterImage(member) {
   if (member.appearance !== "custom" || !/^[a-z0-9-]+$/.test(member.role)) return null;
   const image = new Image();
-  image.src = `member-characters/${member.role}.png`;
+  image.src = `assets/characters/custom/${member.role}.png`;
   try {
     await image.decode();
     return image.naturalWidth === 192 && image.naturalHeight === 320 ? image : null;

@@ -5,9 +5,9 @@ const tileSize = 16;
 const terrain = new Image();
 const objects = new Image();
 const projectAtlas = new Image();
-projectAtlas.src = "batch-02/project-buildings.png";
-terrain.src = "batch-01/scenery-v2.png";
-objects.src = "batch-01/buildings-and-props.png";
+projectAtlas.src = "assets/buildings/project-buildings.png";
+terrain.src = "assets/terrain/scenery-v2.png";
+objects.src = "assets/terrain/buildings-and-props.png";
 
 const sites = [
   {sprite:0, x:29,y:13,w:8,h:8,label:"实验室会馆"},

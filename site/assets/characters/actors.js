@@ -1,12 +1,12 @@
 const seedlingIcon=new Image();
-seedlingIcon.src="batch-04/seedling.png";
+seedlingIcon.src="assets/decorations/seedling.png";
 const memberSprites = new Image();
-memberSprites.src = "batch-03/members-v2.png";
+memberSprites.src = "assets/characters/members-v2.png";
 const memberFrames = [[[102,25,134,272],[407,36,128,264],[719,29,130,271],[1026,29,132,271]],[[99,340,128,271],[411,351,119,263],[715,341,132,273],[1023,345,127,269]],[[106,653,124,272],[407,665,121,263],[721,657,130,271],[1029,659,126,269]],[[101,966,136,273],[410,975,126,265],[718,971,130,269],[1028,969,135,271]]];
 const statusIcons = new Image();
-statusIcons.src = "batch-03/status-icons.png";
+statusIcons.src = "assets/characters/status-icons.png";
 const extraLandmarks = new Image();
-extraLandmarks.src = "batch-04/travel-landmarks.png";
+extraLandmarks.src = "assets/decorations/travel-landmarks.png";
 const extraFrames = [[197, 21, 355, 648], [860, 23, 448, 646], [1511, 275, 592, 393]];
 const iconFrames = [
   [96,93,246,296],[540,93,246,296],[979,111,250,255],[1391,125,319,245],

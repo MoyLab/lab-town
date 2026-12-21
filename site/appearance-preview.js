@@ -24,7 +24,7 @@
   document.querySelector('#locate').addEventListener('click',focus);
   let playing=true,elapsed=0,previous;
   document.querySelector('#pause').onclick=event=>{playing=!playing;event.target.textContent=playing?'暂停上方动画':'播放上方动画';event.target.setAttribute('aria-pressed',String(!playing));};
-  const load=async name=>{const image=new Image();image.src=`member-characters/${name}.png`;await image.decode();return image;};
+  const load=async name=>{const image=new Image();image.src=`assets/characters/custom/${name}.png`;await image.decode();return image;};
   const [cat,rhein,animations]=await Promise.all([load(catRole),load(rheinRole),loadMemberAnimationImages({role:catRole,animationSet:'calico'})]);
   function portrait(canvas,image,mode,special){
     const context=canvas.getContext('2d');context.clearRect(0,0,96,96);context.imageSmoothingEnabled=false;

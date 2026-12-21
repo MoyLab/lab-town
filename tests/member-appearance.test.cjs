@@ -9,7 +9,7 @@ function context(failTea=false){
     naturalWidth=1254; naturalHeight=1254;
     async decode(){if(failTea && this.src.endsWith('-tea.png'))throw Error('missing');}
   }};
-  vm.createContext(scope);vm.runInContext(fs.readFileSync(path.join(root,'site/member-appearance.js'),'utf8'),scope);return scope;
+  vm.createContext(scope);vm.runInContext(fs.readFileSync(path.join(root,'site/characters/member-appearance.js'),'utf8'),scope);return scope;
 }
 test('per-character scale has safe defaults and preserves 2/3',()=>{
   const s=context();assert.equal(s.memberScale({}),1);assert.equal(s.memberScale({characterScale:2/3}),2/3);
@@ -35,6 +35,6 @@ test('registered users have exactly the intended names and four final assets',()
   const roster=JSON.parse(fs.readFileSync(path.join(root,'site/member-status/roster.json')));
   assert.equal(roster['334454412'].name,'娘口三三');assert.equal(roster['53003663'].name,'Rhein');
   assert.equal(roster['334454412'].memberType,'student');assert.equal(roster['53003663'].memberType,'student');
-  for(const file of ['member-334454412.png','member-334454412-tea.png','member-334454412-sleep.png','member-53003663.png'])assert.ok(fs.existsSync(path.join(root,'site/member-characters',file)));
+  for(const file of ['member-334454412.png','member-334454412-tea.png','member-334454412-sleep.png','member-53003663.png'])assert.ok(fs.existsSync(path.join(root,'site/assets/characters/custom',file)));
   assert.equal(Object.values(roster).filter(member=>member.name.startsWith('Rhein')).length,1);
 });

@@ -171,7 +171,7 @@ for(let i=0;i<3;i++){
 }
 paste(atlas,front(0,false,true),0,256);
 const root=path.resolve(__dirname,'..');
-const output=path.join(root,'site/member-characters/member-173225601.png');
+const output=path.join(root,'site/assets/characters/custom/member-173225601.png');
 fs.mkdirSync(path.dirname(output),{recursive:true});fs.writeFileSync(output,png(atlas));
 // Format/occupancy checks guard the public atlas contract, not drawing details.
 const occupancy=[];

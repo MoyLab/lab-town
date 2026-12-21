@@ -3,12 +3,12 @@
 - actors.js 使用 members-v2.png 原创四方向图集绘制四个虚构角色，步行动画用轻微起伏和摆动，坐姿使用单独的显示区域。普通角色在地图上的高度为 38 像素。
 - status-icons.png 为透明原图，依次包含蓝花、橙花、金币、书本、对话气泡、行李箱、自由女神像与埃菲尔铁塔。裁切坐标在 actors.js。
 - 在上一级的 index.html 查看小镇演示。蓝衣角色在两个工地和银行之间走动。绿衣角色在图书馆阅读、记笔记。红衣角色在工地搬箱和会合。紫衣角色留在差旅区乘坐摇摇车。
-- actors.js 中的路线坐标以 16 像素为单位，位置是脚底锚点。站点可指定动作及停留秒数。摇摇机位置在 town-map.js，同一处位置控制飞机和坐姿角色。
+- actors.js 中的路线坐标以 16 像素为单位，位置是脚底锚点。站点可指定动作及停留秒数。摇摇机位置在 engine/town-map.js，同一处位置控制飞机和坐姿角色。
 - 演示角色使用虚构数据和预设站点。正式角色从成员登记表加载。
 
 ## 自定义角色图集
 
-在 `site/member-characters/<角色ID>.png` 保存 **192 × 320 像素**的透明 PNG，由三列五行 **64 × 64 像素**方格组成。请交付实际像素图，裁切位置由格子决定。
+在 `site/assets/characters/custom/<角色ID>.png` 保存 **192 × 320 像素**的透明 PNG，由三列五行 **64 × 64 像素**方格组成。请交付实际像素图，裁切位置由格子决定。
 
 | 行 | 第 1 列 | 第 2 列 | 第 3 列 |
 |---|---|---|---|
@@ -24,9 +24,9 @@
 
 ## 行走蘑菇效果
 
-登记条目可以设置 `"footstepEffect": "mushrooms"`，让角色行走时在脚底留下随机像素蘑菇。效果有 8 种配色和 4 种造型，在 1.6–2.4 秒内淡出；静止和骑乘时不再生成。默认不启用，已有角色不受影响。公共引擎 `member-effects.js` 管理生成与回收，`footstep-effects.js` 注册蘑菇、星星和其他图案，地图将它们绘制在地面上、角色与前景下。新增效果见 [扩展接口](../../docs/footstep-effects.md)；通过 `effects-preview.html` 比较两种效果。
+登记条目可以设置 `"footstepEffect": "mushrooms"`，让角色行走时在脚底留下随机像素蘑菇。效果有 8 种配色和 4 种造型，在 1.6–2.4 秒内淡出；静止和骑乘时不再生成。默认不启用，已有角色不受影响。公共引擎 `effects/member-effects.js` 管理生成与回收，`effects/footstep-effects.js` 注册蘑菇、星星和其他图案，地图将它们绘制在地面上、角色与前景下。新增效果见 [扩展接口](../../../docs/footstep-effects.md)；通过 `effects-preview.html` 比较两种效果。
 
-Mario 使用 `member-173225601.png`，昵称为 Mario、身份为学生。`scripts/create-mario-sprite.cjs` 可重新生成其 13 帧透明图集。通过 HTTP 打开 `site/index.html` 查看地图内角色，使用 `site/effects-preview.html` 检查行走特效；[行走动图](../../docs/previews/mario-walking.gif)保留最终效果供审阅。
+Mario 使用 `member-173225601.png`，昵称为 Mario、身份为学生。`scripts/create-mario-sprite.cjs` 可重新生成其 13 帧透明图集。通过 HTTP 打开 `site/index.html` 查看地图内角色，使用 `site/effects-preview.html` 检查行走特效；[行走动图](../../../docs/previews/mario-walking.gif)保留最终效果供审阅。
 
 ## 全镇空闲巡游
 

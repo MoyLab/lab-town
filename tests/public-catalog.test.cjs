@@ -13,7 +13,7 @@ test("Only Pages omits credentials. The authenticated workbench retains its same
         return {ok:false};
       }};
     vm.createContext(context);
-    vm.runInContext(fs.readFileSync(path.join(__dirname,"../site/town-catalog.js"),"utf8"),context);
+    vm.runInContext(fs.readFileSync(path.join(__dirname,"../site/modules/town-catalog.js"),"utf8"),context);
     assert.equal((await context.loadTownCatalog()).outputs.length,0);
     assert.deepEqual(requests,[[pages?"public.json":"town-catalog.json",
       pages?"omit":"same-origin","same-origin","error"]]);
@@ -34,7 +34,7 @@ test("Pages needs just the same-origin snapshot, excludes expired rows, maps arX
   const context={document:{documentElement:{hasAttribute:()=>true}},location:{protocol:"https:"},
     fetch:async url=>{ requests.push(url); return {ok:true,json:async()=>contents}; }, console};
   vm.createContext(context);
-  for(const src of ["town-catalog.js","atlas/regions.js"])
+  for(const src of ["modules/town-catalog.js","atlas/regions.js"])
     vm.runInContext(fs.readFileSync(path.join(__dirname,"../site",src),"utf8"),context);
   const catalog = await context.loadTownCatalog();
   const sites = [{name:"Static art",building:1,url:"https://www.modelgo.li/"}];

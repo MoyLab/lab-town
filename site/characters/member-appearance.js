@@ -32,7 +32,7 @@ function memberAnimationFrame(action,timeMs) {
 async function loadMemberAnimationImages(member) {
   if(member.animationSet!=='calico' || !/^[a-z0-9-]+$/.test(member.role))return {};
   const loaded=await Promise.all(['tea','sleep'].map(async sheet=>{
-    const image=new Image(); image.src=`member-characters/${member.role}-${sheet}.png`;
+    const image=new Image(); image.src=`assets/characters/custom/${member.role}-${sheet}.png`;
     try {
       await image.decode();
       // The generated atlases use equal square cells, including fractional source coordinates.

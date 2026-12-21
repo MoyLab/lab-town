@@ -81,7 +81,7 @@ canvas{image-rendering:pixelated;display:block;user-select:none}
     <button type="button" id="motion" aria-pressed="false">暂停动画</button>
   </div>
 </header>
-<script src="town-header.js?v=parchment"></script>
+<script src="engine/town-header.js?v=parchment"></script>
 <!-- local-demo-start -->
 <section id="editor-panel" hidden aria-label="地图编辑工具">
   <select id="editor-asset" aria-label="可放置的素材"></select>
@@ -221,25 +221,25 @@ function resetView() {
 new ResizeObserver(resetView).observe(map);
 resetView();
 </script>
-<script src="batch-02/buildings.js"></script>
-<script src="batch-03/actors.js"></script>
-<script src="town-plan.js"></script>
-<script src="town-orchard.js"></script>
-<script src="town-coffee.js"></script>
-<script src="town-farm.js"></script>
-<script src="town-layout-default.js"></script>
+<script src="assets/buildings/buildings.js"></script>
+<script src="assets/characters/actors.js"></script>
+<script src="engine/town-plan.js"></script>
+<script src="modules/town-orchard.js"></script>
+<script src="modules/town-coffee.js"></script>
+<script src="modules/town-farm.js"></script>
+<script src="engine/town-layout-default.js"></script>
 <script src="town-demo.js"></script><!-- local-demo -->
-<script src="town-editor.js"></script>
-<script src="town-catalog.js"></script>
-<script src="member-appearance.js"></script>
-<script src="character-control.js"></script>
-<script src="member-status.js"></script>
-<script src="member-effects.js"></script>
-<script src="footstep-effects.js"></script>
+<script src="engine/town-editor.js"></script>
+<script src="modules/town-catalog.js"></script>
+<script src="characters/member-appearance.js"></script>
+<script src="characters/character-control.js"></script>
+<script src="characters/member-status.js"></script>
+<script src="effects/member-effects.js"></script>
+<script src="effects/footstep-effects.js"></script>
 <script src="atlas/examples.js"></script><!-- local-demo -->
 <script id="town-region-data" src="atlas/regions.js"></script>
 <script src="atlas/journey.js"></script>
 <script src="atlas/teleport.js"></script>
 <script src="atlas/atlas.js"></script>
-<script src="town-map.js?v=town-canvas"></script>
+<script src="engine/town-map.js?v=town-canvas"></script>
 </html>

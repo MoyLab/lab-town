@@ -1,7 +1,7 @@
 # 角色形象与浏览器预览
 
 成员绑定继续使用 `site/member-status/roster.json` 的 GitHub 数字用户 ID。
-`role` 决定 `site/member-characters/<role>.png` 路径，标准图集仍为 192×320、三列五行、每格 64×64；第五行只有第一格为坐姿。
+`role` 决定 `site/assets/characters/custom/<role>.png` 路径，标准图集仍为 192×320、三列五行、每格 64×64；第五行只有第一格为坐姿。
 
 ## 可选登记字段
 

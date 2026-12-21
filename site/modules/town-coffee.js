@@ -1,5 +1,5 @@
 const coffeeArt=new Image();
-coffeeArt.src="batch-04/coffee-shop.png";
+coffeeArt.src="assets/decorations/coffee-shop.png";
 const coffeeShop={x:20.6,y:26.2,frame:[152,95,1099,976]};
 const coffeeHours=new Intl.DateTimeFormat("en-GB",{
   timeZone:"Asia/Shanghai",weekday:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23",

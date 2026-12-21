@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {create: createMushroomTrail} = require('../site/member-effects.js');
-require('../site/footstep-effects.js');
+const {create: createMushroomTrail} = require('../site/effects/member-effects.js');
+require('../site/effects/footstep-effects.js');
 
 const mario = {role: 'mario', footstepEffect: 'mushrooms'};
 const at = (x, y = 10, moving = true, member = mario) => ({

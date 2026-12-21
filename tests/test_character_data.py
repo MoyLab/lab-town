@@ -36,7 +36,7 @@ class CharacterDataTests(unittest.TestCase):
             {"id": "town-square", "label": "小镇广场", "approach": [[33, 20.7]], "roamRoute": [[33, 20.7], [34, 20.7]]},
             {"id": "library", "label": "图书馆", "approach": [[33, 20.7], [21.25, 20.7]], "roamRoute": [[21.25, 20.7], [21.25, 19]]},
         ]})
-        (self.site / "index.html").write_text("<script src=character-control.js></script>\n<!-- local-demo-start -->\n<button>demo</button>\n<!-- local-demo-end -->\n")
+        (self.site / "index.html").write_text("<script src=characters/character-control.js></script>\n<!-- local-demo-start -->\n<button>demo</button>\n<!-- local-demo-end -->\n")
         (self.site / "character-preview.html").write_text("preview")
 
     def tearDown(self):

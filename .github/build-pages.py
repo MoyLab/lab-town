@@ -11,16 +11,16 @@ from public_release import public_feed
 
 # Reviewed rendering inputs only. Never recursively publish arbitrary source files.
 ASSETS = set("""
-index.html moylab-parchment.svg character-control.js character-destinations.json
-town-catalog.js town-header.js town-map.js town-layout-default.js town-editor.js town-plan.js
-town-coffee.js town-farm.js town-orchard.js member-appearance.js member-status.js
-member-effects.js footstep-effects.js member-status/roster.json
+index.html moylab-parchment.svg characters/character-control.js character-destinations.json
+modules/town-catalog.js engine/town-header.js engine/town-map.js engine/town-layout-default.js engine/town-editor.js engine/town-plan.js
+modules/town-coffee.js modules/town-farm.js modules/town-orchard.js characters/member-appearance.js characters/member-status.js
+effects/member-effects.js effects/footstep-effects.js member-status/roster.json
 atlas/atlas.css atlas/atlas.js atlas/journey.js atlas/regions.js atlas/teleport.css atlas/teleport.js
-atlas/assets/teleport-spire.png batch-01/terrain-16.json batch-01/terrain-16.png
-batch-01/buildings-and-props.png batch-01/scenery-v2.png batch-02/buildings.js
-batch-02/project-buildings.png batch-03/actors.js batch-03/members-v2.png batch-03/status-icons.png
-batch-04/coffee-shop.png batch-04/orchard-trees.png batch-04/resource-crops.png
-batch-04/seedling.png batch-04/travel-landmarks.png
+atlas/assets/teleport-spire.png assets/terrain/terrain-16.json assets/terrain/terrain-16.png
+assets/terrain/buildings-and-props.png assets/terrain/scenery-v2.png assets/buildings/buildings.js
+assets/buildings/project-buildings.png assets/characters/actors.js assets/characters/members-v2.png assets/characters/status-icons.png
+assets/decorations/coffee-shop.png assets/decorations/orchard-trees.png assets/decorations/resource-crops.png
+assets/decorations/seedling.png assets/decorations/travel-landmarks.png
 """.split())
 ASSETS.update(f"atlas/assets/{name}-map.webp" for name in
               ("valley", "papers", "patents", "projects", "resources", "tools", "travel"))
@@ -35,7 +35,7 @@ def build(source, destination, *, release=None, key=""):
                           "footstepEffect", "idleRoute", "animationSet", "poseControls"}:
             raise ValueError("Unexpected roster fields")
         for suffix in ("", "-sleep", "-tea"):
-            allowed.add(f"member-characters/{member['role']}{suffix}.png")
+            allowed.add(f"assets/characters/custom/{member['role']}{suffix}.png")
     destination.mkdir(parents=True, exist_ok=False)
     for name in sorted(allowed):
         path = source / name

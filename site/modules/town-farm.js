@@ -1,5 +1,5 @@
 const farmArt=new Image();
-farmArt.src="batch-04/resource-crops.png";
+farmArt.src="assets/decorations/resource-crops.png";
 const cropFrames=[[53, 169, 317, 381], [477, 180, 310, 370], [871, 257, 352, 293], [1316, 209, 421, 341], [1737, 231, 371, 319]];
 
 const farmPath=[[22,31],[21.6,32.5],[21.6,34.25],[20.9,34.25]];

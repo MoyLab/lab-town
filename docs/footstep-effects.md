@@ -8,8 +8,8 @@
 
 | 文件 | 职责 |
 |---|---|
-| `site/member-effects.js` | 公共引擎 `TownFootsteps`：登记效果、按脚步生成粒子、淡入淡出、清理及数量限制 |
-| `site/footstep-effects.js` | 效果目录：注册 `mushrooms`、`stars` 和后续新效果 |
+| `site/effects/member-effects.js` | 公共引擎 `TownFootsteps`：登记效果、按脚步生成粒子、淡入淡出、清理及数量限制 |
+| `site/effects/footstep-effects.js` | 效果目录：注册 `mushrooms`、`stars` 和后续新效果 |
 | `site/member-status/roster.json` | 在成员自己的条目中选择效果 ID |
 | `site/effects-preview.html` | 双角色预览，自动列出所有注册效果；不修改登记表，不进入正式 Pages 构建 |
 | `.agents/skills/create-footstep-effect/SKILL.md` | 供 Agent 制作、修改和启用效果的工作流程 |
@@ -18,7 +18,7 @@
 
 ## 注册接口
 
-页面按 `member-effects.js` → `footstep-effects.js` → `town-map.js` 的顺序加载。效果目录的 IIFE 参数 `effects` 指向公共 API。
+页面按 `effects/member-effects.js` → `effects/footstep-effects.js` → `engine/town-map.js` 的顺序加载。效果目录的 IIFE 参数 `effects` 指向公共 API。
 
 ```js
 effects.register("effect-id", {
@@ -60,8 +60,8 @@ const choices = TownFootsteps.list(); // [{id, label}, ...]
 Node 测试可以使用同一 API：
 
 ```js
-const effects = require('../site/member-effects.js');
-require('../site/footstep-effects.js');
+const effects = require('../site/effects/member-effects.js');
+require('../site/effects/footstep-effects.js');
 const trail = effects.create(() => 0.5);
 ```
 
