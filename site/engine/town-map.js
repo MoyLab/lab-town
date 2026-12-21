@@ -24,11 +24,11 @@ const sites = [
   {sprite:7,x:11,y:21,w:5,h:3,riverBridge:true},
 ];
 const toolSites = [
-  {name:"Model Galaxy", url:"https://huggingface.co/spaces/MrYaoYaozhu/ModelGalaxy", building:4, x:16.5,y:43, sign:[25,"#435e70","#7c9ba6"]},
-  {name:"ModelGo", url:"https://www.modelgo.li/", building:1, x:25.5,y:43, sign:[24,"#735033","#bd8d54"]},
-  {name:"LicenseAtlas", url:"https://morningd.github.io/license.atlas", building:0, x:34.5,y:43, sign:[26,"#78483a","#b87761"]},
-  {name:"lang.csconf", url:"https://morningd.github.io/lang.csconf/", building:2, x:43.5,y:43, sign:[25,"#3e6258","#83a58d"]},
-  {name:"ECNU Literature Quick Access", signLines:["ECNU Literature","Quick Access"], url:"https://github.com/morningD/ECNU-literature-quick-access", building:3, x:53,y:43, sign:[24,"#694b35","#b1865b"]},
+  {number:1, building:4, x:16.5,y:43, sign:[25,"#435e70","#7c9ba6"]},
+  {number:2, building:1, x:25.5,y:43, sign:[24,"#735033","#bd8d54"]},
+  {number:3, building:0, x:34.5,y:43, sign:[26,"#78483a","#b87761"]},
+  {number:4, building:2, x:43.5,y:43, sign:[25,"#3e6258","#83a58d"]},
+  {number:5, building:3, x:53,y:43, sign:[24,"#694b35","#b1865b"]},
 ];
 const spriteBounds = [
   [8,0,341,369],[355,53,370,310],[733,66,352,298],[1110,84,311,277],
@@ -296,8 +296,13 @@ const signGlyphs = {
 };
 function toolSign(site) {
   const [height,wood,edge]=site.sign;
-  const lines=(site.signLines || [site.name]).map(line=>line.toUpperCase());
-  const width=Math.max(...lines.map(line=>line.length*4))+7;
+  const name=site.name.toUpperCase();
+  const pixel=[...name].every(c=>c===" " || signGlyphs[c]);
+  const limit=pixel?16:8;
+  let split=name.lastIndexOf(" ",limit);
+  if(split<limit/2)split=limit;
+  const lines=name.length<=limit?[name]:[name.slice(0,split),name.slice(split).trim().slice(0,limit)];
+  const width=Math.max(...lines.map(line=>line.length*(pixel?4:8)))+7;
   const boardHeight=lines.length===1?11:17;
   const x=Math.round(site.x*tileSize-width/2);
   const y=site.y*tileSize-height-(boardHeight-11);
@@ -312,6 +317,14 @@ function toolSign(site) {
   ctx.fillRect(x+width-2,y+4,1,1);
   ctx.fillStyle="#fff0c9";
   lines.forEach((line,lineIndex)=>{
+    if(!pixel) {
+      ctx.save();
+      ctx.font="8px sans-serif";
+      ctx.textAlign="center";
+      ctx.fillText(line,Math.round(site.x*tileSize),y+9+lineIndex*7,width-6);
+      ctx.restore();
+      return;
+    }
     const left=Math.round(site.x*tileSize-line.length*2);
     [...line].forEach((char,i)=>{
       signGlyphs[char]?.forEach((mask,row)=>{
@@ -331,16 +344,19 @@ function installToolBuildings(tools) {
     const width=Math.round(sw*scale),height=Math.round(sh*scale);
     const x=Math.round(site.x*tileSize-(building.door-sx)*scale);
     const y=site.y*tileSize-height;
+    const tool=tools.find(item=>item.number===site.number);
     sceneryLayers.push(sceneryLayer(site.y,()=>{
       ctx.drawImage(projectAtlas,sx,sy,sw,sh,x,y,width,height);
-      toolSign(site);
+      if(tool && Date.parse(tool.expiresAt)>Date.now()) toolSign(tool);
     }));
-
-    const tool=tools.find(item=>item.building===site.building);
     if(!tool) continue;
     const link=document.createElement("a");
     link.className="tool-link";
     link.href=tool.url;
+    link.rel="noopener noreferrer";
+    link.addEventListener("click",event=>{
+      if(Date.parse(tool.expiresAt)<=Date.now()) event.preventDefault();
+    });
     link.title=tool.name;
     link.style.left=`${x+centralOffset}px`;
     link.style.top=`${y}px`;
@@ -350,6 +366,12 @@ function installToolBuildings(tools) {
     sign.textContent=tool.name;
     link.append(sign);
     links.append(link);
+    function expire() {
+      const remaining=Date.parse(tool.expiresAt)-Date.now();
+      if(remaining<=0){link.remove();return;}
+      setTimeout(expire,Math.min(remaining,2147483647));
+    }
+    expire();
   }
 }
 
@@ -699,7 +721,7 @@ Promise.all([loadTownCatalog(),terrain.decode(),objects.decode(),statusIcons.dec
     else editorAttach("site-"+index,original,draw,original.w,original.h);
   }
   const tools=publishedTools(toolSites, resources);
-  if(publicPage) resources=resources.filter(r=>!toolSites.some(site=>site.url===r.url));
+  resources=resources.filter(r=>!Number.isInteger(r.number));
   installToolBuildings(tools);
   installPublishedProjects(projects);
   installOrchard(outputs);

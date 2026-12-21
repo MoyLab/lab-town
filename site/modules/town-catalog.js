@@ -8,13 +8,16 @@ function townFromSnapshot(data, now = Date.now()) {
     throw new Error("Unsupported public data");
   const projects = [], outputs = [], resources = [];
   const counts = {paper: 0, patent: 0};
-  for (const {kind, title, id, url, expiresAt} of data.entries) {
+  for (const {kind, title, id, url, expiresAt, number} of data.entries) {
     if (!(Date.parse(expiresAt) > now) || !/^https:\/\//.test(url)) continue;
     const item = {id, url, visible: true, expiresAt};
     if (kind === "project") {
       const index = projects.length;
       projects.push({...item, name: title, building: index % 5, stage: "finished", showcase: true,
         plotId: index < 10 ? "C" + String(index + 1).padStart(2,"0") : null});
+    } else if (kind === "tool") {
+      if (!Number.isInteger(number) || number < 1 || number > 999) throw Error("Invalid tool number");
+      resources.push({...item, name:title, category:"tool", number});
     } else if (kind === "resource") {
       resources.push({...item, name: title, category: "tool"});
     } else if (kind === "paper" || kind === "patent") {
@@ -32,9 +35,11 @@ function townFromSnapshot(data, now = Date.now()) {
 
 // Keep the existing streetscape even when none of its links are approved.
 function publishedTools(sites, resources, now = Date.now()) {
-  if (!publicPage) return sites;
-  const approved = new Map(resources.filter(r => Date.parse(r.expiresAt) > now).map(r => [r.url, r]));
-  return sites.filter(site => approved.has(site.url)).map(site => ({...site, ...approved.get(site.url)}));
+  const positions = new Map(sites.map(site => [site.number, site]));
+  return resources.filter(r => r.category === "tool" && Number.isInteger(r.number) &&
+      r.visible && /^https:\/\//.test(r.url) && Date.parse(r.expiresAt) > now)
+    .sort((a,b) => a.number - b.number)
+    .map(r => ({...positions.get(r.number), ...r}));
 }
 
 function publicCharacter(account, now = Date.now()) {
@@ -102,6 +107,14 @@ async function loadTownCatalog() {
       {cache: "no-cache", mode: "same-origin", credentials: "same-origin", redirect: "error"});
     if (!response.ok) throw new Error("Town catalog unavailable.");
     const data = await response.json();
+    // Only the authenticated local simulator opts in. Pages returns above.
+    const directory = document.documentElement.dataset?.toolCatalog;
+    if (directory) {
+      const tools = await fetch(directory, {cache:"no-store", mode:"same-origin", credentials:"same-origin", redirect:"error"});
+      if (!tools.ok) throw Error("Tool directory unavailable.");
+      data.resources = data.resources.filter(row => !Number.isInteger(row.number))
+        .concat((await tools.json()).resources.filter(row => Number.isInteger(row.number)));
+    }
     return Object.fromEntries(Object.keys(empty).map(key => [key, data[key].filter(record => record.visible)]));
   } catch (error) {
     publicProfiles.clear();

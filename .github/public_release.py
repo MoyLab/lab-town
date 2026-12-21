@@ -21,13 +21,27 @@ if (pub.asymmetricKeyType !== 'ed25519' ||
 LINK = re.compile(r"https://(?:doi\.org/10\.[0-9]{4,9}/[A-Za-z0-9_./():-]+"
                   r"|arxiv\.org/abs/[0-9]{4}\.[0-9]{4,5}(?:v[0-9]+)?"
                   r"|patents\.google\.com/patent/[A-Z]{2}[A-Z0-9]+(?:/[a-z]{2})?)")
-TOOL_LINKS = {
-    "https://huggingface.co/spaces/MrYaoYaozhu/ModelGalaxy",
-    "https://www.modelgo.li/",
-    "https://morningd.github.io/license.atlas",
-    "https://morningd.github.io/lang.csconf/",
-    "https://github.com/morningD/ECNU-literature-quick-access",
-}
+# Navigation links only. Neither the service nor the build fetches these URLs.
+_TOOL_URL = re.compile(r"https://([a-z0-9.-]{3,253})(/[A-Za-z0-9._~/-]*)?")
+_HOST_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+_RESERVED = {"internal", "local", "localhost", "lan", "test", "example", "invalid",
+             "home", "corp", "onion", "arpa", "private", "intranet", "localdomain"}
+
+
+def tool_url(value):
+    if not isinstance(value, str) or len(value) > 300:
+        return False
+    match = _TOOL_URL.fullmatch(value)
+    if not match or PRIVATE.search(value[8:]):
+        return False
+    host, path = match.groups()
+    labels = host.split(".")
+    return (len(labels) >= 2 and re.fullmatch("[a-z]{2,63}", labels[-1]) is not None
+            and not _RESERVED.intersection(labels)
+            and all(_HOST_LABEL.fullmatch(label) and not label.startswith("xn--") for label in labels)
+            and "//" not in (path or "") and not {".", ".."}.intersection((path or "").split("/")))
+
+
 PRIVATE = re.compile(
     r"@|://|[\\<>]|(?:\d{1,3}\.){3}\d{1,3}|\b(?:localhost|[\w.-]+\.(?:local|internal|test))\b"
     r"|(?:myl_|github_pat_|gh[pousr]_|sk-|bearer\s+)[\w-]{8,}|PRIVATE KEY|PRIVATE_CANARY"
@@ -69,20 +83,28 @@ def public_feed(release, key, context, *, metadata=None, images=None):
             and isinstance(data["characters"], list), "Unsupported public protocol")
     now = datetime.now(timezone.utc)
     seen = set()
+    numbers, urls = set(), set()
     for row in data["entries"]:
-        exact(row, "id", "title", "kind", "url", "expiresAt")
+        is_tool = isinstance(row, dict) and row.get("kind") == "tool"
+        exact(row, "id", "title", "kind", "url", "expiresAt", *(("number",) if is_tool else ()))
         title, url = row["title"], row["url"]
         require(isinstance(row["id"], str) and re.fullmatch("[a-f0-9]{32}", row["id"]) and row["id"] not in seen,
                 "Invalid or repeated public identifier")
         seen.add(row["id"])
-        require(row["kind"] in ("project", "paper", "patent", "resource"), "Unknown publication type")
+        require(row["kind"] in ("project", "paper", "patent", "resource", "tool"), "Unknown publication type")
         require(isinstance(title, str) and title.strip() == title and 0 < len(title) <= 160
                 and not PRIVATE.search(unicodedata.normalize("NFKC", title))
                 and all(not unicodedata.category(c).startswith("C") for c in title), "Invalid public title")
-        require(isinstance(url, str) and len(url) <= 300
-                and (LINK.fullmatch(url) or (row["kind"] == "resource" and url in TOOL_LINKS))
-                and ".." not in url and "//" not in url[8:], "Invalid public link")
-        if timestamp(row["expiresAt"], now) > now:
+        if is_tool:
+            number = row["number"]
+            require(type(number) is int and 1 <= number <= 999 and number not in numbers
+                    and len(title) <= 60 and tool_url(url) and url not in urls, "Invalid or duplicate tool")
+            numbers.add(number)
+            urls.add(url)
+        else:
+            require(isinstance(url, str) and len(url) <= 300 and LINK.fullmatch(url)
+                    and ".." not in url and "//" not in url[8:], "Invalid public link")
+        if timestamp(row["expiresAt"], now, max_days=365 if is_tool else 30) > now:
             feed["entries"].append(row)
 
     members = set()
@@ -138,7 +160,7 @@ def split_modules(destination, feed, metadata):
     parts = dict(members=feed["members"], activities=feed["characters"], papers=[], patents=[],
                  projects=[], resources=[], tools=[])
     for row in feed["entries"]:
-        name = "tools" if row["url"] in TOOL_LINKS else row["kind"] + "s"
+        name = row["kind"] + "s"
         parts[name].append(row)
     modules = {}
     for name, rows in parts.items():

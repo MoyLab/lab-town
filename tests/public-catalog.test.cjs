@@ -77,9 +77,9 @@ test("Pages needs just the same-origin snapshot, excludes expired rows, maps arX
   for(const src of ["modules/town-catalog.js","atlas/regions.js"])
     vm.runInContext(fs.readFileSync(path.join(__dirname,"../site",src),"utf8"),context);
   const catalog = await context.loadTownCatalog();
-  const sites = [{name:"Static art",building:1,url:"https://www.modelgo.li/"}];
+  const sites = [{number:1,building:1}];
   assert.equal(context.publishedTools(sites, []).length,0);
-  const tool = {url:sites[0].url,name:"Approved tool",expiresAt:future};
+  const tool = {url:"https://tools.moylab.org/atlas",number:1,category:"tool",visible:true,name:"Approved tool",expiresAt:future};
   assert.equal(context.publishedTools(sites,[tool])[0].name,tool.name);
   assert.equal(context.publishedTools(sites,[{...tool,expiresAt:"2002-02-01T00:00:00Z"}]).length,0);
   assert.equal(requests[0],"data/manifest.json");

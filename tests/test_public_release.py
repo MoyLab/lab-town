@@ -1,8 +1,10 @@
 import json
 import hashlib
+import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -104,13 +106,30 @@ class PublicReleaseTests(unittest.TestCase):
             module.build(self.source, self.target, key=key)
         self.assertFalse(self.target.exists())
 
-    def test_tool_links_are_exact_and_resource_only(self):
-        row = dict(self.paper, kind="resource", url="https://www.modelgo.li/")
-        for bad in [dict(row, kind="paper"), dict(row, url=row["url"] + "internal")]:
+    def test_tool_number_and_public_https_are_required(self):
+        def expiry(days):
+            return (datetime.now(timezone.utc) + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        row = dict(self.paper, kind="tool", number=8, url="https://directory.moylab.org/v1", expiresAt=expiry(365))
+        for invalid in [dict(self.paper, expiresAt=expiry(31)), dict(row, expiresAt=expiry(366))]:
+            with self.assertRaises(ValueError):
+                self.build(*sign({**self.data, "entries": [invalid]}))
+        for bad in [dict(row, kind="paper"), dict(row, kind="resource"), dict(row, number=True),
+                    dict(row, number=0), dict(row, number=1000), dict(row, url="https://127.0.0.1/"),
+                    dict(row, url="https://lab.org/ghp_A01234567890"), dict(row, url="https://a.org/192.168.1.3"),
+                    dict(row, url="https://lab.local/"), dict(row, url="https://user@lab.org/"),
+                    dict(row, url="https://lab.org/?token=x"), dict(row, url="https://lab.org/%2e")]:
             with self.assertRaises(ValueError):
                 self.build(*sign({**self.data, "entries": [bad]}))
-        self.build(*sign({**self.data, "entries": [row]}))
-        self.assertEqual(json.loads((self.target / "public.json").read_bytes())["entries"], [row])
+        for copy in [dict(row, id="c"*32, number=9), dict(row, id="c"*32, url="https://two.moylab.org")]:
+            with self.assertRaises(ValueError):
+                self.build(*sign({**self.data, "entries": [row,copy]}))
+        avatar = {"sprite": 1, "effect": "stars", "route": "town-roam", "png": None}
+        self.build(*sign({**self.data, "entries": [row], "members": [dict(self.member, avatar=avatar)]}))
+        self.assertEqual(json.loads((self.target / "data/tools.json").read_bytes()), [row])
+        roster = json.loads((self.target / "member-status/roster.json").read_bytes())
+        self.assertEqual(roster["236174621"]["footstepEffect"], "stars")
+        self.assertFalse((self.target / "assets/characters/custom").exists())
 
     def test_no_key_bootstrap_does_not_ingest_local_activity(self):
         module.build(self.source, self.target)
@@ -123,3 +142,64 @@ class PublicReleaseTests(unittest.TestCase):
                          {"version": 2, "members": [], "entries": [], "characters": []})
         self.assertEqual(json.loads((self.target / "member-status/roster.json").read_text()), {})
         self.assertFalse(list(self.target.rglob("ruguoh.json")))
+
+    def test_production_requires_snapshot_but_accepts_explicit_signed_withdrawal(self):
+        command = [sys.executable, "-B", str(ROOT / ".github/build-pages.py"), "_site", "--production"]
+        env = {**os.environ, "MOYLAB_PAGES_KEY": ""}
+        missing = subprocess.run(command, cwd=self.path, env=env, capture_output=True)
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertFalse(self.target.exists())
+
+        data = dict(version=2, members=[], entries=[], characters=[])
+        key, envelope = sign(data)
+        release = self.path / "public/snapshot.json"
+        release.parent.mkdir()
+        release.write_text(json.dumps(envelope))
+        unsigned = subprocess.run(command, cwd=self.path, env=env, capture_output=True)
+        self.assertNotEqual(unsigned.returncode, 0)
+        self.assertFalse(self.target.exists())
+        subprocess.run(command, cwd=self.path, env={**env, "MOYLAB_PAGES_KEY": key}, check=True)
+        manifest = json.loads((self.target / "data/manifest.json").read_text())
+        self.assertRegex(manifest["sourceSha256"], r"^[a-f0-9]{64}$")
+        self.assertTrue(all(item["count"] == 0 for item in manifest["modules"].values()))
+        self.assertFalse((self.target / "assets/characters/custom").exists())
+
+    def test_first_cutover_uses_the_reviewed_base_and_never_invents_members_or_tools(self):
+        from base64 import b64encode
+        from test_public_avatar import sheet
+
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=self.path, text=True).strip()
+
+        git("init", "--quiet")
+        roster_path = self.source / "member-status/roster.json"
+        roster = json.loads(roster_path.read_bytes())
+        git("add", "site/member-status/roster.json")
+        before = git("write-tree")
+        # Use an isolated tree as the trusted main revision. No local branch or commit is altered.
+        image = dict(sprite=0, effect="none", route="default", png=b64encode(sheet()).decode())
+        members = [dict(self.member, id="member-" + account, avatar=image) for account in roster]
+        tools = [dict(self.paper, kind="tool", number=i, id=str(i)*32, url=f"https://tools.moylab.org/{i}")
+                 for i in range(1, 6)]
+        release = self.path / "public/snapshot.json"
+        release.parent.mkdir()
+
+        def check(base, people, entries, target, *, allowed=False):
+            key, envelope = sign(dict(version=2, members=people, entries=entries, characters=[]))
+            release.write_text(json.dumps(envelope))
+            result = subprocess.run([sys.executable, "-B", str(ROOT / ".github/build-pages.py"),
+                                     target, "--production", "--previous-main", base],
+                                    cwd=self.path, env={**os.environ, "MOYLAB_PAGES_KEY": key}, capture_output=True)
+            self.assertEqual(result.returncode == 0, allowed, result.stderr)
+            self.assertEqual((self.path / target).exists(), allowed)
+            if not allowed:
+                self.assertIn(b"First snapshot", result.stderr)
+
+        check(before, members[:-1], tools, "_site")
+        check(before, [dict(members[0], avatar=dict(image, png=None)), *members[1:]], tools, "_site")
+        check(before, [self.member, *members[1:]], tools, "_site")
+        check(before, members, tools[:-1], "_site")
+        check(before, members, [*tools[:-1], dict(tools[-1], expiresAt="2020-01-01T00:00:00Z")], "_site")
+        check(before, members, tools, "_launch", allowed=True)
+        git("add", "public/snapshot.json")
+        check(git("write-tree"), [], [], "_withdrawn", allowed=True)

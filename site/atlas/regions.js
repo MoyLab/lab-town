@@ -20,7 +20,7 @@ function buildTownRegions({outputs, projects, resources}, members, tools, demos 
     add("resources", id, name, categories[category], "资源农田 · " + categories[category], "打开原站查看资源。", url, expiresAt);
   }
   for (const tool of tools) {
-    add("tools", "tool-" + tool.building, tool.name, "工具", "小镇工具街", "打开原站使用这项工具。", tool.url, tool.expiresAt);
+    add("tools", "tool-" + (tool.number ?? tool.building), tool.name, "工具", "小镇工具街", "打开原站使用这项工具。", tool.url, tool.expiresAt);
   }
   for (const member of members) {
     const type = member.memberType === "teacher" ? "老师" : "学生";

@@ -43,13 +43,13 @@ def read_json(raw):
     return json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
 
 
-def timestamp(value, now):
+def timestamp(value, now, *, max_days=30):
     require(isinstance(value, str) and UTC_TIME.fullmatch(value), "Use a UTC timestamp with second precision ending in Z.")
     try:
         result = datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
     except ValueError:
         raise CharacterDataError("invalid_data", "Invalid UTC calendar timestamp.") from None
-    require(result <= now + timedelta(days=30), "Expiry exceeds 30 days from now.")
+    require(result <= now + timedelta(days=max_days), f"Expiry exceeds {max_days} days from now.")
     return result
 
 

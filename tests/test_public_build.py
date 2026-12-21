@@ -13,6 +13,21 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 class PublicBuildTest(unittest.TestCase):
+    def test_only_signed_builds_can_enter_production(self):
+        workflow = (ROOT / ".github/workflows/pages.yml").read_text()
+        validate, deploy = workflow.split("\n  deploy:\n")
+        self.assertIn('has_snapshot: ${{ steps.snapshot.outputs.present }}', validate)
+        self.assertIn("hashFiles('public/snapshot.json') != ''", validate)
+        self.assertIn("steps.snapshot.outputs.present == 'true' && vars.MOYLAB_PAGES_KEY", validate)
+        self.assertIn("--diff-filter=D HEAD^1 HEAD -- public/snapshot.json", validate)
+        self.assertIn("github.event.pull_request.base.sha || github.event.before || 'HEAD^1'", validate)
+        self.assertEqual(workflow.count('--previous-main "$PREVIOUS_MAIN"'), 2)
+        self.assertEqual(workflow.count('fetch-depth: 0'), 2)
+        self.assertNotIn("actions/upload-pages-artifact", validate)
+        self.assertIn("needs: validate", deploy)
+        self.assertIn("needs.validate.outputs.has_snapshot == 'true'", deploy.split("steps:")[0])
+        self.assertIn("python .github/build-pages.py _site --production", deploy)
+
     def test_deploy_checks_current_main_and_keeps_pr_validation_out_of_its_queue(self):
         workflow = (ROOT / ".github/workflows/pages.yml").read_text()
         self.assertIn("github.event.pull_request.number", workflow)
