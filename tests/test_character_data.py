@@ -200,7 +200,7 @@ class CharacterDataTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), before)
         code, output = self.mutate("apply", [{"action": "cancel"}])
         self.assertEqual(code, 0, output)
-        load_script("merge-member-status").validate(path.read_bytes(), self.now)
+        data.validate_status(path.read_bytes(), self.now)
 
     def test_destination_routes_must_be_usable_before_discovery(self):
         invalid = [[], [[1]], [[1, 2, None]], [[True, 2]], [[1, "2"]],
@@ -220,13 +220,15 @@ class CharacterDataTests(unittest.TestCase):
         code, output = self.cli("destinations")
         self.assertEqual(code, 0, output)
 
-    def test_merge_and_build_share_status_validation(self):
-        merge = load_script("merge-member-status")
+    def test_local_input_validation_and_no_direct_status_deploy(self):
+        self.assertFalse((ROOT / ".github/workflows/member-status.yml").exists())
+        self.assertFalse((ROOT / ".github/workflows/member-status-intake.yml").exists())
+        self.assertFalse((ROOT / ".github/merge-member-status.py").exists())
         good = {"activities": [], "presence": {"destinationId": "library", "behavior": "roam", "expiresAt": self.expires}}
-        merge.validate(json.dumps(good), self.now)
+        data.validate_status(json.dumps(good), self.now)
         bad = {**good, "position": [1, 2]}
         with self.assertRaises(ValueError):
-            merge.validate(json.dumps(bad), self.now)
+            data.validate_status(json.dumps(bad), self.now)
 
 
 if __name__ == "__main__":
