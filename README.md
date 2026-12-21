@@ -32,3 +32,5 @@
 正式站点独立运行，仅消费[签名公开数据](docs/public-pages.md)。首次切换前请配置发布公钥并导出首份快照。未配置公钥且尚无快照时只展示静态场景和已公开的美术登记，业务目录为空。
 
 在仓库的 Settings → Pages 将 Source 选为 GitHub Actions。合并到 `main` 后，工作流构建并发布正式地图。演示角色、控件和演示页面仅用于本地预览。要在本地检查与公开站点一致的版本，可运行 `python .github/build-pages.py <新目录>`，再用 HTTP 服务打开该目录。
+
+公开地图通过 [数据清单](docs/public-pages.md#静态模块) 读取成员、活动、论文、专利、项目、资源和工具。源码按 site 下的 assets、engine、characters、effects、modules 和 atlas 分区。只将构建输出部署到 Pages。
