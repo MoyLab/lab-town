@@ -5,26 +5,44 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
-    paths: ['site/**', 'tests/**', '.github/town_catalog.py', '.github/build-pages.py', '.github/workflows/pages.yml']
+    paths: ['site/**', 'public/**', 'scripts/character-control.py', 'tests/**', '.github/*.py', '.github/workflows/pages.yml']
 permissions:
   contents: read
+env:
+  PREVIOUS_MAIN: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^1' }}
 concurrency:
-  group: github-pages
+  group: github-pages-${{ github.event.pull_request.number || 'production' }}
   cancel-in-progress: false
 jobs:
   validate:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    outputs:
+      has_snapshot: ${{ steps.snapshot.outputs.present }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check snapshot pull request scope
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          git diff --no-renames --name-only -z HEAD^1 HEAD | python .github/build-pages.py --check-pr
+          git diff --exit-code --quiet --diff-filter=D HEAD^1 HEAD -- public/snapshot.json
+      - name: Keep the previous Pages deployment until the first signed snapshot
+        id: snapshot
+        run: echo "present=${{ hashFiles('public/snapshot.json') != '' }}" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - run: node --test tests/member-appearance.test.cjs
-      - run: python -B tests/test_public_build.py
-      - run: python .github/build-pages.py _site
+          node-version: '22'
+      - run: node --test
+      - run: python -m unittest discover -s tests -p 'test_*.py'
+      - run: python .github/build-pages.py _site --previous-main "$PREVIOUS_MAIN"
+        env:
+          MOYLAB_PAGES_KEY: ${{ steps.snapshot.outputs.present == 'true' && vars.MOYLAB_PAGES_KEY || '' }}
   deploy:
-    if: github.event_name != 'pull_request'
+    needs: validate
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.validate.outputs.has_snapshot == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -35,15 +53,26 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/configure-pages@v5
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - run: node --test tests/member-appearance.test.cjs
-      - run: python -B tests/test_public_build.py
-      - run: python .github/build-pages.py _site
+          node-version: '22'
+      - run: python .github/build-pages.py _site --production --previous-main "$PREVIOUS_MAIN"
+        env:
+          MOYLAB_PAGES_KEY: ${{ vars.MOYLAB_PAGES_KEY }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
+      - name: Reject stale deployments and reruns of older snapshots
+        shell: bash
+        run: |
+          current=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "::error::Only the current main commit can publish Pages."
+            exit 1
+          fi
       - id: deployment
         uses: actions/deploy-pages@v4

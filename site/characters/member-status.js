@@ -47,6 +47,34 @@ const townRoamRoute = [
 ];
 const travelWaitRoute = [[46.5, 29.2, null, 3], [47.8, 28.1], [50, 28.1, null, 2], [51.7, 28.5]];
 
+// Rendering stays in this file; the controller owns session intent and continuous poses.
+const characterController = typeof TownCharacterControl === "undefined" ? null : TownCharacterControl.create({
+  members: publishedMembers,
+  endPreview: role => setMemberAppearancePreview(role, "normal", {redraw: false}),
+  paths: [townRoamRoute, idleRoute, travelWaitRoute,
+    ...Object.values(memberRoutes).map(({approach, stops}) => [townSquare, ...approach, ...stops, ...approach.slice().reverse()])],
+  requestRender: () => { if (typeof render === "function") render(); },
+  ridePose: index => typeof publishedRidePose === "function" ? publishedRidePose(index) : null,
+});
+if (characterController) globalThis.TownCharacters = characterController.api;
+
+async function loadCharacterDestinations() {
+  if (!characterController) return;
+  try {
+    const response = await fetch("character-destinations.json", {cache: "no-cache"});
+    if (!response.ok) throw new Error("Character destinations unavailable.");
+    const data = await response.json();
+    if (data.version !== 1 || !Array.isArray(data.destinations)) throw new Error("Unsupported destinations format.");
+    for (const destination of data.destinations) characterController.registerDestination(destination);
+  } catch (error) {
+    console.warn("Character destinations unavailable.", error);
+  }
+  for (const [id, route] of publishedProjectRoutes) characterController.registerDestination({
+    id: `project-${id}`, label: route.label || id,
+    approach: [townSquare, ...route.approach], roamRoute: route.stops,
+  });
+}
+
 function routeForActivities(kinds, projectId, idleRouteName) {
   const projectRoute = publishedProjectRoutes.get(projectId);
   const routes = kinds.filter(kind => Object.hasOwn(memberRoutes, kind))
@@ -66,32 +94,64 @@ function routeForActivities(kinds, projectId, idleRouteName) {
 async function loadCharacterImage(member) {
   if (member.appearance !== "custom" || !/^[a-z0-9-]+$/.test(member.role)) return null;
   const image = new Image();
-  image.src = `member-characters/${member.role}.png`;
+  const path = `assets/characters/custom/${member.role}.png`;
+  let objectURL;
   try {
+    if (member.avatarSha256 !== undefined) {
+      const version = member.avatarSha256;
+      if (typeof version !== "string" || !/^[a-f0-9]{64}$/.test(version)) return null;
+      const res = await fetch(path + "?v=" + version,
+        {credentials:"omit", mode:"same-origin", redirect:"error", cache:"force-cache"});
+      if (res.status !== 200) return null;
+      const raw = await res.arrayBuffer();
+      if (raw.byteLength > 256 * 1024) return null;
+      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", raw));
+      if (Array.from(hash, b => b.toString(16).padStart(2,"0")).join("") !== version) return null;
+      objectURL = URL.createObjectURL(new Blob([raw], {type:"image/png"}));
+    }
+    image.src = objectURL || path;
     await image.decode();
     return image.naturalWidth === 192 && image.naturalHeight === 320 ? image : null;
   } catch {
     return null;
+  } finally {
+    if (objectURL) URL.revokeObjectURL(objectURL);
   }
 }
 
-async function loadPublishedMembers() {
+// A deploy may update the asset roster while an older manifest is still cached.
+function matchesAvatar(member, {avatar}) {
+  if (!avatar) return member.avatarSha256 === undefined;
+  return member.sprite === avatar.sprite &&
+    (member.footstepEffect ?? "none") === avatar.effect &&
+    (member.idleRoute ?? "default") === avatar.route &&
+    (member.appearance === "custom") === !!avatar.sha256 &&
+    (member.avatarSha256 ?? null) === avatar.sha256;
+}
+
+async function loadPublishedMembers(lookup = null) {
   // The existing file:// map preview works independently of published data.
   if (location.protocol === "file:") return;
   try {
     const response = await fetch("member-status/roster.json", {cache: "no-cache"});
     if (!response.ok) throw new Error("Member roster unavailable.");
     const roster = await response.json();
-    const members = await Promise.all(Object.values(roster).map(async member => {
+    const members = await Promise.all(Object.entries(roster).map(async ([account,member],index) => {
+      if (lookup) {
+        const profile = publicProfiles.get(account);
+        if (!profile || !matchesAvatar(member, profile)) return null;
+        member = {...member, name:profile.name, memberType:profile.memberType};
+      } else member = {name:"演示成员 " + (index+1),memberType:"student",...member};
       try {
         const [response, characterImage, animationImages] = await Promise.all([
-          fetch(`member-status/${member.role}.json`, {cache: "no-cache"}),
+          lookup ? null : fetch(`member-status/${member.role}.json`, {cache: "no-cache"}),
           loadCharacterImage(member),
           loadMemberAnimationImages(member),
         ]);
-        if (!response.ok && response.status !== 404) return null;
-        const {activities} = response.ok ? await response.json() : {activities: []};
-        return {...member, characterImage, animationImages, activities: activities.map(activity => ({
+        if (response && !response.ok && response.status !== 404) return null;
+        const {activities = [], presence, district} = lookup ? lookup(account) :
+          response.ok ? await response.json() : {activities: []};
+        return {...member, characterImage, animationImages, presence, district, activities: activities.map(activity => ({
           kind: activity.kind, expiresAt: Date.parse(activity.expiresAt), projectId: activity.projectId,
         }))};
       } catch (error) {
@@ -99,6 +159,7 @@ async function loadPublishedMembers() {
         return null;
       }
     }));
+    await loadCharacterDestinations();
     publishedMembers.push(...members.filter(Boolean));
     installMemberAppearanceControls(publishedMembers);
   } catch (error) {
@@ -117,9 +178,9 @@ function publishedMemberPoses(time, rideCount, now = new Date()) {
   const coffeeElapsed = coffeeWindow(now, availableTeacher);
   let coffeeIndex = 0;
   let travelIndex = 0;
-  return activeMembers.flatMap(({member, kinds, projectId, teacher}, index) => {
+  const entries = activeMembers.flatMap(({member, kinds, projectId, teacher}, index) => {
     const preview = memberAppearancePreview(member, time);
-    if (preview) return [preview];
+    if (preview && !characterController) return [preview];
     const enrolled = teacher || member.memberType === "student";
     if (!enrolled && !kinds.length) return [];
     const traveling = kinds.includes("travel");
@@ -128,14 +189,17 @@ function publishedMemberPoses(time, rideCount, now = new Date()) {
     const rideIndex = traveling ? travelIndex++ : -1;
     const character = {...member, teacher, icons, writing: !traveling && kinds.includes("writing")};
     if (rideIndex >= 0 && rideIndex < rideCount) {
-      return [{member: {...character, travel: true}, rideIndex}];
+      return [{preview, member: {...character, travel: true}, rideIndex, route: travelWaitRoute, routeTime: time + index * 3.7}];
     }
     const route = traveling ? travelWaitRoute : routeForActivities(kinds, projectId, member.idleRoute);
-    const pose = routePosition(route, time + index * 3.7);
-    const canGetCoffee = enrolled && !teacher && !traveling && coffeeElapsed !== null;
-    return [{member: character, pose: canGetCoffee
+    const routeTime = time + index * 3.7;
+    const pose = routePosition(route, characterController ? characterController.timeFor(member.role, routeTime, route) : routeTime);
+    const coffeeAllowed = !characterController || characterController.useCoffee(member.role, coffeeElapsed);
+    const canGetCoffee = enrolled && !teacher && !traveling && coffeeElapsed !== null && coffeeAllowed;
+    return [{preview, member: character, route, routeTime, pose: canGetCoffee
       ? coffeePose(character, pose, coffeeIndex++, coffeeElapsed) : pose}];
   });
+  return characterController ? characterController.update(entries, time) : entries;
 }
 
 function drawPublishedMember(member, pose, time) {

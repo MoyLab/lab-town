@@ -10,19 +10,17 @@ function loadMembers() {
     publishedProjectRoutes: new Map(),
     coffeeWindow: () => null,
   });
-  for (const file of ['site/batch-03/actors.js', 'site/member-appearance.js', 'site/member-status.js']) {
+  for (const file of ['site/assets/characters/actors.js', 'site/characters/member-appearance.js', 'site/characters/member-status.js']) {
     vm.runInContext(fs.readFileSync(file, 'utf8'), context);
   }
   return code => vm.runInContext(code, context);
 }
 
-test('Mario opts into town roaming without claiming an activity or changing other members', () => {
+test('Mario opts into town roaming without changing other members idle routes', () => {
   const roster = JSON.parse(fs.readFileSync('site/member-status/roster.json', 'utf8'));
   assert.equal(roster['173225601'].idleRoute, 'town-roam');
   assert.equal(roster['236174621'].idleRoute, undefined);
   assert.equal(roster['101260001'].idleRoute, undefined);
-  const status = JSON.parse(fs.readFileSync('site/member-status/member-173225601.json', 'utf8'));
-  assert.deepEqual(status.activities, []);
 });
 
 test('town roaming visits all open town areas and all four orchard rows', () => {
@@ -49,6 +47,17 @@ test('non-opted-in members keep their short idle route and activities override r
   for (const kinds of ['["study"]', '["writing"]', '["project"]', '["study","writing"]']) {
     assert.equal(run(`JSON.stringify(routeForActivities(${kinds}, undefined, "town-roam")) === JSON.stringify(routeForActivities(${kinds}))`), true);
   }
+});
+
+test('an active writing fixture overrides town roaming until the activity expires', () => {
+  const run = loadMembers();
+  run('publishedMembers.push({role:"writer",name:"Writer",memberType:"student",idleRoute:"town-roam",activities:[{kind:"writing",expiresAt:Date.parse("2026-12-11T12:00:00Z")}]})');
+  const writing = run('publishedMemberPoses(0, 5, new Date("2026-12-10T12:00:00Z"))[0]');
+  assert.equal(writing.member.writing, true);
+  assert.deepEqual([writing.pose.x, writing.pose.y], [34.5, 52], 'writing should use the orchard route');
+  const expired = run('publishedMemberPoses(0, 5, new Date("2026-12-11T12:00:00Z"))[0]');
+  assert.equal(expired.member.writing, false);
+  assert.deepEqual([expired.pose.x, expired.pose.y], [33, 20.7], 'expired writing should restore town roaming');
 });
 
 test('travel square approach avoids the upper middle ride', () => {

@@ -5,9 +5,9 @@ const tileSize = 16;
 const terrain = new Image();
 const objects = new Image();
 const projectAtlas = new Image();
-projectAtlas.src = "batch-02/project-buildings.png";
-terrain.src = "batch-01/scenery-v2.png";
-objects.src = "batch-01/buildings-and-props.png";
+projectAtlas.src = "assets/buildings/project-buildings.png";
+terrain.src = "assets/terrain/scenery-v2.png";
+objects.src = "assets/terrain/buildings-and-props.png";
 
 const sites = [
   {sprite:0, x:29,y:13,w:8,h:8,label:"实验室会馆"},
@@ -24,11 +24,11 @@ const sites = [
   {sprite:7,x:11,y:21,w:5,h:3,riverBridge:true},
 ];
 const toolSites = [
-  {name:"Model Galaxy", url:"https://huggingface.co/spaces/MrYaoYaozhu/ModelGalaxy", building:4, x:16.5,y:43, sign:[25,"#435e70","#7c9ba6"]},
-  {name:"ModelGo", url:"https://www.modelgo.li/", building:1, x:25.5,y:43, sign:[24,"#735033","#bd8d54"]},
-  {name:"LicenseAtlas", url:"https://morningd.github.io/license.atlas", building:0, x:34.5,y:43, sign:[26,"#78483a","#b87761"]},
-  {name:"lang.csconf", url:"https://morningd.github.io/lang.csconf/", building:2, x:43.5,y:43, sign:[25,"#3e6258","#83a58d"]},
-  {name:"ECNU Literature Quick Access", signLines:["ECNU Literature","Quick Access"], url:"https://github.com/morningD/ECNU-literature-quick-access", building:3, x:53,y:43, sign:[24,"#694b35","#b1865b"]},
+  {number:1, building:4, x:16.5,y:43, sign:[25,"#435e70","#7c9ba6"]},
+  {number:2, building:1, x:25.5,y:43, sign:[24,"#735033","#bd8d54"]},
+  {number:3, building:0, x:34.5,y:43, sign:[26,"#78483a","#b87761"]},
+  {number:4, building:2, x:43.5,y:43, sign:[25,"#3e6258","#83a58d"]},
+  {number:5, building:3, x:53,y:43, sign:[24,"#694b35","#b1865b"]},
 ];
 const spriteBounds = [
   [8,0,341,369],[355,53,370,310],[733,66,352,298],[1110,84,311,277],
@@ -296,8 +296,13 @@ const signGlyphs = {
 };
 function toolSign(site) {
   const [height,wood,edge]=site.sign;
-  const lines=(site.signLines || [site.name]).map(line=>line.toUpperCase());
-  const width=Math.max(...lines.map(line=>line.length*4))+7;
+  const name=site.name.toUpperCase();
+  const pixel=[...name].every(c=>c===" " || signGlyphs[c]);
+  const limit=pixel?16:8;
+  let split=name.lastIndexOf(" ",limit);
+  if(split<limit/2)split=limit;
+  const lines=name.length<=limit?[name]:[name.slice(0,split),name.slice(split).trim().slice(0,limit)];
+  const width=Math.max(...lines.map(line=>line.length*(pixel?4:8)))+7;
   const boardHeight=lines.length===1?11:17;
   const x=Math.round(site.x*tileSize-width/2);
   const y=site.y*tileSize-height-(boardHeight-11);
@@ -312,6 +317,14 @@ function toolSign(site) {
   ctx.fillRect(x+width-2,y+4,1,1);
   ctx.fillStyle="#fff0c9";
   lines.forEach((line,lineIndex)=>{
+    if(!pixel) {
+      ctx.save();
+      ctx.font="8px sans-serif";
+      ctx.textAlign="center";
+      ctx.fillText(line,Math.round(site.x*tileSize),y+9+lineIndex*7,width-6);
+      ctx.restore();
+      return;
+    }
     const left=Math.round(site.x*tileSize-line.length*2);
     [...line].forEach((char,i)=>{
       signGlyphs[char]?.forEach((mask,row)=>{
@@ -322,7 +335,7 @@ function toolSign(site) {
     });
   });
 }
-function installToolBuildings() {
+function installToolBuildings(tools) {
   const links=document.querySelector("#tool-links");
   for(const site of toolSites) {
     const building=projectBuildings[site.building];
@@ -331,23 +344,34 @@ function installToolBuildings() {
     const width=Math.round(sw*scale),height=Math.round(sh*scale);
     const x=Math.round(site.x*tileSize-(building.door-sx)*scale);
     const y=site.y*tileSize-height;
+    const tool=tools.find(item=>item.number===site.number);
     sceneryLayers.push(sceneryLayer(site.y,()=>{
       ctx.drawImage(projectAtlas,sx,sy,sw,sh,x,y,width,height);
-      toolSign(site);
+      if(tool && Date.parse(tool.expiresAt)>Date.now()) toolSign(tool);
     }));
-
+    if(!tool) continue;
     const link=document.createElement("a");
     link.className="tool-link";
-    link.href=site.url;
-    link.title=site.name;
+    link.href=tool.url;
+    link.rel="noopener noreferrer";
+    link.addEventListener("click",event=>{
+      if(Date.parse(tool.expiresAt)<=Date.now()) event.preventDefault();
+    });
+    link.title=tool.name;
     link.style.left=`${x+centralOffset}px`;
     link.style.top=`${y}px`;
     link.style.width=`${width}px`;
     link.style.height=`${height}px`;
     const sign=document.createElement("span");
-    sign.textContent=site.name;
+    sign.textContent=tool.name;
     link.append(sign);
     links.append(link);
+    function expire() {
+      const remaining=Date.parse(tool.expiresAt)-Date.now();
+      if(remaining<=0){link.remove();return;}
+      setTimeout(expire,Math.min(remaining,2147483647));
+    }
+    expire();
   }
 }
 
@@ -359,7 +383,7 @@ function installPublishedProjects(projects) {
     if (!plot || !approach) continue;
     const [doorX, doorY] = approach.at(-1);
     const action = project.stage === "construction" ? "hammer" : "paper";
-    publishedProjectRoutes.set(project.id, {approach: [[33,20], ...approach], stops: [[doorX, doorY, action, 5]]});
+    publishedProjectRoutes.set(project.id, {label: project.name, approach: [[33,20], ...approach], stops: [[doorX, doorY, action, 5]]});
     publishedProjectPaths.push([[33,20], ...approach]);
 
     const building = projectBuildings[project.building];
@@ -403,6 +427,14 @@ function drawCompletion() {
     ctx.fillRect(Math.round(x+(i%9-4)*9+Math.sin(t*3+i)*5),
       Math.round(y-43+t*(9+i%4)),2+(i%2),2);
   }
+}
+function publishedRidePose(index) {
+  const ride = publicRides[index];
+  if (!ride) return null;
+  const [, , sw, sh] = spriteBounds[ride.sprite];
+  const height = Math.round(sh * Math.min(ride.w * tileSize / sw, ride.h * tileSize / sh));
+  return {x: ride.x + .15, y: (Math.round(ride.y * 16) - height + 14) / 16,
+    direction: "down", moving: false, action: null};
 }
 function drawRide(ride, passenger = traveler) {
   if (!passenger) {
@@ -607,6 +639,7 @@ function drawDistrict(side) {
 }
 const memberFootsteps = TownFootsteps.create();
 function render() {
+  if (window.TownAtlas?.drawRegion(seconds)) return;
   ctx.clearRect(0,0,town.width,town.height);
   ctx.save();
   ctx.translate(centralOffset,0);
@@ -651,12 +684,13 @@ function render() {
   ctx.restore();
 }
 function animate(now) {
-  if(previousFrame!==undefined) seconds+=Math.min((now-previousFrame)/1000,.05);
+  if(previousFrame!==undefined && !window.TownAtlas?.frozen()) seconds+=Math.min((now-previousFrame)/1000,.05);
   previousFrame=now;
   render();
   frameId=requestAnimationFrame(animate);
 }
 function setMotion() {
+  window.TownAtlas?.syncMotion?.();
   motion.textContent=paused?"播放动画":"暂停动画";
   motion.setAttribute("aria-pressed",String(paused));
   cancelAnimationFrame(frameId);
@@ -686,7 +720,9 @@ Promise.all([loadTownCatalog(),terrain.decode(),objects.decode(),statusIcons.dec
     if(original.travel || original.completion) sceneryLayers.push(sceneryLayer(original.y,()=>draw(original)));
     else editorAttach("site-"+index,original,draw,original.w,original.h);
   }
-  installToolBuildings();
+  const tools=publishedTools(toolSites, resources);
+  resources=resources.filter(r=>!Number.isInteger(r.number));
+  installToolBuildings(tools);
   installPublishedProjects(projects);
   installOrchard(outputs);
   installPublishedResources(resources);
@@ -696,7 +732,10 @@ Promise.all([loadTownCatalog(),terrain.decode(),objects.decode(),statusIcons.dec
     installMapEditor();
   }
   render();
-  loadPublishedMembers().then(render);
+  loadPublishedMembers(publicPage ? publicCharacter : null).then(() => {
+    render();
+    window.TownAtlas?.start({projects, outputs, resources}, publishedMembers, tools);
+  });
   planSelector?.addEventListener("change",()=>{
     planView=planSelector.value;
     expandButton.disabled=planView!=="current" || expansion===2;

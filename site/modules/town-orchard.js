@@ -1,5 +1,5 @@
 const orchardArt=new Image();
-orchardArt.src="batch-04/orchard-trees.png";
+orchardArt.src="assets/decorations/orchard-trees.png";
 const orchardFrames={"paper":[50,63,1043,704],"patent":[1195,31,655,746]};
 const orchardShiftY=-3;
 const orchardRows = [54,59,64,69];

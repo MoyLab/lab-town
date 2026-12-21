@@ -1,0 +1,4 @@
+# Local validation and generated Pages output
+__pycache__/
+/_site/
+/_production/

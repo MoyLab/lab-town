@@ -32,7 +32,7 @@ function memberAnimationFrame(action,timeMs) {
 async function loadMemberAnimationImages(member) {
   if(member.animationSet!=='calico' || !/^[a-z0-9-]+$/.test(member.role))return {};
   const loaded=await Promise.all(['tea','sleep'].map(async sheet=>{
-    const image=new Image(); image.src=`member-characters/${member.role}-${sheet}.png`;
+    const image=new Image(); image.src=`assets/characters/custom/${member.role}-${sheet}.png`;
     try {
       await image.decode();
       // The generated atlases use equal square cells, including fractional source coordinates.
@@ -55,14 +55,14 @@ function paintMemberAnimation(context,image,action,timeMs,x,y,size=54,mirror=fal
   context.restore();
 }
 
-function drawMemberSpecialAnimation(member,pose,time) {
+function drawMemberSpecialAnimation(member,pose,time,context=ctx) {
   if(member.animationSet!=='calico' || member.travel)return false;
   const action=memberAppearanceActions.find(item=>item.id===member.poseAnimation);
   const image=action && member.animationImages?.[action.sheet];
   if(!image)return false;
   const x=Math.round(pose.x*16),y=Math.round(pose.y*16);
-  ctx.fillStyle='#6d71465c';ctx.beginPath();ctx.ellipse(x,y,15,3,0,0,Math.PI*2);ctx.fill();
-  paintMemberAnimation(ctx,image,action,time*1000,x-27,y-(action.sheet==='sleep'?46:52),54,
+  context.fillStyle='#6d71465c';context.beginPath();context.ellipse(x,y,15,3,0,0,Math.PI*2);context.fill();
+  paintMemberAnimation(context,image,action,time*1000,x-27,y-(action.sheet==='sleep'?46:52),54,
     action.id==='carry' && pose.direction==='left');
   return true;
 }
@@ -77,13 +77,13 @@ function memberAppearancePreview(member,time) {
   return {member:{...member,icons:[],writing:false,travel:mode==='sit',poseAnimation:mode},pose};
 }
 
-function setMemberAppearancePreview(role,mode) {
+function setMemberAppearancePreview(role,mode,{redraw=true}={}) {
   const entry=memberPosePickers.get(role);
   if(!entry || !entry.options.some(option=>option.id===mode))return false;
   if(mode==='normal')memberPosePreviews.delete(role);
   else memberPosePreviews.set(role,{mode,x:entry.x,y:entry.y});
   entry.select.value=mode;
-  if(typeof render==='function')render();
+  if(redraw && typeof render==='function')render();
   if(parent!==window)parent.postMessage({type:'member-pose-changed',role,mode},location.origin);
   return true;
 }

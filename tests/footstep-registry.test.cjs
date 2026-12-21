@@ -6,11 +6,11 @@ const vm = require('node:vm');
 function loadEffects(withCatalog = false) {
   const warnings = [];
   const context = vm.createContext({module: {exports: {}}, console: {warn: (...args) => warnings.push(args)}});
-  vm.runInContext(fs.readFileSync('site/member-effects.js', 'utf8'), context);
+  vm.runInContext(fs.readFileSync('site/effects/member-effects.js', 'utf8'), context);
   const effects = context.module.exports;
   if (withCatalog) {
     context.require = () => effects;
-    vm.runInContext(fs.readFileSync('site/footstep-effects.js', 'utf8'), context);
+    vm.runInContext(fs.readFileSync('site/effects/footstep-effects.js', 'utf8'), context);
   }
   return {effects, warnings, context};
 }
