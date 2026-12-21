@@ -13,6 +13,14 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 class PublicBuildTest(unittest.TestCase):
+    def test_deploy_checks_current_main_and_keeps_pr_validation_out_of_its_queue(self):
+        workflow = (ROOT / ".github/workflows/pages.yml").read_text()
+        self.assertIn("github.event.pull_request.number", workflow)
+        self.assertIn("github.ref == 'refs/heads/main'", workflow)
+        self.assertEqual(workflow.count("persist-credentials: false"), 2)
+        verify = workflow.index("git ls-remote --exit-code origin refs/heads/main")
+        self.assertIn("GITHUB_SHA", workflow[verify:workflow.index("actions/deploy-pages@")])
+
     def test_missing_script_and_animation_fail_before_creating_site(self):
         for asset in ("engine/town-map.js", "assets/characters/custom/member-334454412-sleep.png"):
             with self.subTest(asset=asset), tempfile.TemporaryDirectory() as folder:

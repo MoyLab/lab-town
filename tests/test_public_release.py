@@ -114,6 +114,11 @@ class PublicReleaseTests(unittest.TestCase):
 
     def test_no_key_bootstrap_does_not_ingest_local_activity(self):
         module.build(self.source, self.target)
+        manifest = json.loads((self.target / "data/manifest.json").read_bytes())
+        self.assertEqual(manifest, {"version": 2, "sourceSha256": None, "modules": {
+            name: {"count": 0, "sha256": hashlib.sha256(b"[]\n").hexdigest()}
+            for name in ("members", "activities", "papers", "patents", "projects", "resources", "tools")
+        }})
         self.assertEqual(json.loads((self.target / "public.json").read_bytes()),
                          {"version": 2, "members": [], "entries": [], "characters": []})
         self.assertEqual(json.loads((self.target / "member-status/roster.json").read_text()), {})

@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: github-pages
+  group: github-pages-${{ github.event.pull_request.number || 'production' }}
   cancel-in-progress: false
 jobs:
   validate:
@@ -43,6 +43,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/configure-pages@v5
       - uses: actions/setup-node@v4
         with:
@@ -55,5 +57,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
+      - name: Reject stale deployments and reruns of older snapshots
+        shell: bash
+        run: |
+          current=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "::error::Only the current main commit can publish Pages."
+            exit 1
+          fi
       - id: deployment
         uses: actions/deploy-pages@v4

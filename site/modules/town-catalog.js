@@ -49,18 +49,36 @@ function publicCharacter(account, now = Date.now()) {
 }
 
 const publicProfiles = new Map();
+const moduleNames = ["members","activities","papers","patents","projects","resources","tools"];
+// SHA-256 of the publisher's canonical empty array, including the trailing newline.
+const emptyDigest = "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570";
+
+function checkedModules(manifest) {
+  const exact = (value,keys) => value && typeof value === "object" && !Array.isArray(value)
+    && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value,key));
+  const digest = value => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+  if (!exact(manifest,["version","modules","sourceSha256"]) || manifest.version !== 2 ||
+      !(manifest.sourceSha256 === null || digest(manifest.sourceSha256)) ||
+      !exact(manifest.modules,moduleNames)) throw Error("Unsupported manifest");
+  for (const name of moduleNames) {
+    const part = manifest.modules[name];
+    if (!exact(part,["sha256","count"]) || !Number.isSafeInteger(part.count) || part.count < 0 ||
+        !digest(part.sha256) || (part.count === 0) !== (part.sha256 === emptyDigest) ||
+        (manifest.sourceSha256 === null && part.count !== 0)) throw Error("Invalid module metadata");
+  }
+  return manifest.modules;
+}
+
 async function loadModules() {
   const options = {mode:"same-origin",credentials:"omit",redirect:"error",cache:"no-cache"};
   const res = await fetch("data/manifest.json",options);
-  if (!res.ok) throw Error("Manifest unavailable");
-  const {version,modules} = await res.json();
-  if (version !== 2) throw Error("Unsupported manifest");
-  const names = ["members","activities","papers","patents","projects","resources","tools"];
-  const [members,characters,...sections] = await Promise.all(names.map(async name => {
+  if (res.status !== 200) throw Error("Manifest unavailable");
+  const manifest = await res.json();
+  const modules = checkedModules(manifest);
+  const [members,characters,...sections] = await Promise.all(moduleNames.map(async name => {
     const {sha256,count} = modules[name];
-    if (!/^[0-9a-f]{64}$/.test(sha256)) throw Error("Invalid module digest");
     const response = await fetch("data/"+name+".json?v="+sha256,{...options,cache:"force-cache"});
-    if (!response.ok) throw Error("Missing module");
+    if (response.status !== 200) throw Error("Missing module");
     const raw = await response.arrayBuffer();
     const hash = new Uint8Array(await crypto.subtle.digest("SHA-256",raw));
     if (Array.from(hash,b=>b.toString(16).padStart(2,"0")).join("") !== sha256) throw Error("Stale module");
@@ -68,7 +86,7 @@ async function loadModules() {
     if (!Array.isArray(list) || list.length !== count) throw Error("Incomplete module");
     return list;
   }));
-  const catalog = townFromSnapshot({version, characters, entries:sections.flat()});
+  const catalog = townFromSnapshot({version:manifest.version, characters, entries:sections.flat()});
   for (const profile of members) publicProfiles.set(profile.id.slice(7), profile);
   return catalog;
 }

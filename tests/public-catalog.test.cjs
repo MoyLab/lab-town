@@ -3,6 +3,38 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const path = require("node:path");
+const crypto = require("node:crypto");
+const encode = value => Buffer.from(JSON.stringify(value)+"\n");
+const info = rows => ({count:rows.length, sha256:crypto.createHash("sha256").update(encode(rows)).digest("hex")});
+
+test("Pages accepts a v2 empty bootstrap but never a malformed or unsigned non-empty manifest", async () => {
+  const blank = {members:[],activities:[],papers:[],patents:[],projects:[],resources:[],tools:[]};
+  let manifest = {version:2, sourceSha256:null, modules:Object.fromEntries(Object.keys(blank).map(k=>[k,info([])]))};
+  let requests = 0;
+  const context = {crypto:crypto.webcrypto, TextDecoder, fetch:async url => {
+    if (url === "data/manifest.json") return {status:200, ok:true, json:async()=>manifest};
+    requests++;
+    return {status:200, ok:true, arrayBuffer:async()=>encode([])};
+  }};
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,"../site/modules/town-catalog.js"),"utf8"),context);
+  assert.equal((await context.loadModules()).projects.length,0);
+  assert.equal(requests,7);
+  requests = 0;
+  const {modules} = manifest;
+  for (const bad of [
+    {version:2, modules},
+    {...manifest,sourceSha256:"invalid"},
+    {...manifest,modules:{...modules,unexpected:info([])}},
+    {...manifest,modules:{...modules,members:info([{}])}},
+    {...manifest,modules:{...modules,activities:{count:0,sha256:"a".repeat(64)}}},
+    {...manifest,sourceSha256:"a".repeat(64),modules:{...modules,papers:{...info([]),count:-1}}},
+  ]) {
+    manifest = bad;
+    await assert.rejects(context.loadModules());
+    assert.equal(requests,0);
+  }
+});
 
 test("Only Pages omits credentials. The authenticated workbench retains its same-origin session", async () => {
   for (const pages of [true, false]) {
@@ -31,15 +63,14 @@ test("Pages needs just the same-origin snapshot, excludes expired rows, maps arX
     {id:"member-123", activity:{kind:"writing",expiresAt:future},
      presence:{regionId:"papers",placeId:"sakura-library",behavior:"stay",expiresAt:future}},
   ]};
-  const crypto = require("node:crypto");
   const parts = {members:[],activities:contents.characters,papers:rows,patents:[],projects:[],resources:[],tools:[]};
-  const manifest = {version:2, modules:Object.fromEntries(Object.entries(parts).map(([k,v])=>[k,{
-    count:v.length,sha256:crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex')}]))};
+  const manifest = {version:2, sourceSha256:"0".repeat(64),
+    modules:Object.fromEntries(Object.entries(parts).map(([k,v])=>[k,info(v)]))};
   const context={document:{documentElement:{hasAttribute:()=>true}},location:{protocol:"https:"},
     crypto:crypto.webcrypto, TextDecoder, console:{warn(){}},
     fetch:async url=>{
       requests.push(url);
-      return {ok:true,json:async()=>manifest,arrayBuffer:async()=>Buffer.from(JSON.stringify(parts[url.split('/')[1].split('.')[0]]))};
+      return {ok:true,status:200,json:async()=>manifest,arrayBuffer:async()=>encode(parts[url.split('/')[1].split('.')[0]])};
     }};
 
   vm.createContext(context);
