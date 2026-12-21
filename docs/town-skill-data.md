@@ -35,23 +35,15 @@
 
 ## 角色前置检查
 
-修改美术登记和本地演示前，用 `gh api user --jq .id` 读取登录账号，在最新 `main` 的 `site/member-status/roster.json` 中核对角色。真实状态请用 `lab.me` 和 Core 本人的绑定核验。成果提报和撤回不依赖小镇美术登记。
+成员用 `lab.me` 和 `lab.capabilities` 核对本人、项目和权限。在工作台安装并授权 `moylab-avatar` 后，以 `avatar.get` 的当前版本判断是否已有套装。版本 0 可用 `avatar.create_plan`，已有版本用 `avatar.update_plan`。确认为旧成员但未完成迁移时，先向管理员核对原登记，避免把新默认形象当作旧图。没有授权时只做本地预览。
 
-- **已入驻**。使用已绑定的角色 ID。即使该角色还没有活动、从未发布状态或最初使用预设，也可以执行后续操作。
-- **入驻 PR 待合并**。给出已有 PR，保留用户刚提出的操作；可以继续本地形象或控制面板预览，但不能声称已公开绑定。合并后重新核验绑定，再继续公开更新。
-- **尚未入驻**。提示「你还没有小镇角色。先创建角色，再继续这项操作。」引导成员使用[创建角色 Skill](../.agents/skills/create-character/SKILL.md)，保留原请求，等绑定生效后继续。人物草稿、预览和本地文件都处于入驻前阶段。
+本人在工作台办理身份绑定、展示资料和公开同意，管理员核验后统一发布。正式发布依赖[签名快照](public-pages.md#人物形象与撤回)。成员无需仓库写权限。已公开过的形象在页面撤回后仍可能留在 Git 历史或缓存中。
 
 成员随时可以停止设备定位、取消城市公开或请求移除已公开的个人信息。处理这些撤回请求和公开地图浏览无需先创建角色。
 
-正式站点只从签名快照读取昵称与展示身份，登记表仅保留美术绑定。成员可以选现有四款预设，或提交符合[图集约定](../site/assets/characters/README.md#自定义角色图集)的自定义形象。创建与修改角色由维护者审查 PR。后续自助入驻应由 GitHub 校验 PR 作者身份和写权限，并以该作者的数字 ID 自动建立唯一角色绑定。
-
-在本地打开 site/index.html 检查地图预览。正式入口未接通时，可用现有角色、果园与地标演示验证视觉设计。提交前只暂存本次相关文件。用户授权提交后，由其身份创建 PR，合并结果以 Pages 部署为准。
-
 ## 成员状态发布
 
-行走特效使用登记表的 `footstepEffect` 字段选择注册 ID，例如 `mushrooms` 或 `stars`；删除字段即关闭。新效果按 [公共效果接口](footstep-effects.md) 和 [制作行走特效 Skill](../.agents/skills/create-footstep-effect/SKILL.md) 制作。效果代码与角色登记需维护者审核。
-
-真实状态使用内网 `character.plan`，由本人确认是否公开本次活动和地点。维护者先确认角色的美术绑定已入库。成员无需向公开仓库提交状态或持有其写权限。
+真实活动和地点使用 `character.plan`。更换已登记足迹使用 `avatar.effect_plan`。制作新的公共模板请参见[公共效果接口](footstep-effects.md)和[制作行走特效 Skill](../.agents/skills/create-footstep-effect/SKILL.md)，代码需要维护者审核。
 
 以下为本地演示格式。使用 [control-character Skill](../.agents/skills/control-character/SKILL.md) 与 `scripts/character-control.py` 的 `plan` / `apply`。只写模拟数据，不上传。
 

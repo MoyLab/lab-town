@@ -6,6 +6,7 @@ import re
 import subprocess
 import unicodedata
 
+from avatar_release import checked_avatar
 from character_data import read_json, require, timestamp
 
 # Pinned in repository settings, never read from a PR's snapshot or its keys.
@@ -53,12 +54,12 @@ def check_signature(raw, key):
     return data
 
 
-def public_feed(release, key, context, *, metadata=None):
+def public_feed(release, key, context, *, metadata=None, images=None):
     feed = {"version": 2, "members": [], "entries": [], "characters": []}
     if release is None:
         require(not key, "Once a key is configured, even an empty release must be signed")
         return feed
-    require(not release.is_symlink() and release.is_file() and release.stat().st_size <= 524288,
+    require(not release.is_symlink() and release.is_file() and release.stat().st_size <= 1024 * 1024,
             "Invalid release file")
     data = check_signature(release.read_bytes(), key)
     if metadata is not None:
@@ -86,7 +87,8 @@ def public_feed(release, key, context, *, metadata=None):
 
     members = set()
     for row in data["members"]:
-        exact(row, "id", "name", "memberType")
+        required = {"id", "name", "memberType"}
+        require(isinstance(row, dict) and set(row) in (required, required | {"avatar"}), "Unexpected member fields")
         ident, name = row["id"], row["name"]
         require(isinstance(ident, str) and re.fullmatch(r"member-[1-9][0-9]{0,18}", ident)
                 and ident not in members and row["memberType"] in ("student", "teacher")
@@ -94,6 +96,11 @@ def public_feed(release, key, context, *, metadata=None):
                 and not PRIVATE.search(unicodedata.normalize("NFKC", name))
                 and all(not unicodedata.category(c).startswith("C") for c in name), "Invalid member profile")
         members.add(ident)
+        if "avatar" in row:
+            summary, image = checked_avatar(row["avatar"])
+            if image and images is not None:
+                images[ident[7:]] = image
+            row = {**row, "avatar": summary}
         feed["members"].append(row)
     fixed = {place["id"] for place in context["destinations"] if place["source"] == "fixed"}
     for row in data["characters"]:

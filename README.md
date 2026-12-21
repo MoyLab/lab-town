@@ -12,7 +12,7 @@
 
 ## 人物能力与 Agent Skill
 
-活动展示、游戏目的地和停留／闲逛可独立组合。Agent 使用 [control-character Skill](.agents/skills/control-character/SKILL.md)，例如“让我到图书馆写论文并闲逛两天，保留阅读状态，先本地预览”。角色形象和行走特效仍由各自创作 Skill 管理。
+活动展示、游戏目的地和停留／闲逛可独立组合。Agent 使用 [control-character Skill](.agents/skills/control-character/SKILL.md)，例如“让我到图书馆写论文并闲逛两天，保留阅读状态，先本地预览”。正式入驻、换装和恢复版本用 Core 的 `moylab-avatar`，在工作台由本人确认。[签名快照](docs/public-pages.md#人物形象与撤回)经审核后才更新公开地图。成员无需克隆仓库或提交个人素材 PR。
 
 - [本地人物控制面板](site/character-preview.html)：经上述 HTTP 服务打开，查询人物、移动、停留、返回和取消，查看当前页面的操作回执。
 - [角色形态预览](site/appearance-preview.html) 可查看娘口三三和 Rhein 的站姿、坐姿与专属动作。
@@ -21,7 +21,7 @@
 
 ## 角色行走特效
 
-小镇提供可注册的公共足迹引擎，内置蘑菇和星星。成员通过登记表中的 `footstepEffect` 选择效果，默认关闭；新增图案无需修改地图主循环。
+小镇提供可注册的公共足迹引擎，内置蘑菇和星星。正式角色通过 `avatar.effects` 查看可选足迹，`avatar.effect_plan` 拟定修改。新增图案需同步 Core、快照校验器和前端效果目录，无需修改地图主循环。
 
 - [双角色特效预览](site/effects-preview.html)：用本地 HTTP 服务打开，分别切换效果、行走、静止和入座。
 - [制作与扩展接口](docs/footstep-effects.md)：效果定义、坐标、生命周期和启用方法。

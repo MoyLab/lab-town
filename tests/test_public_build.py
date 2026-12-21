@@ -70,10 +70,9 @@ class PublicBuildTest(unittest.TestCase):
             for asset in ['valley', 'papers', 'patents', 'projects', 'resources', 'tools', 'travel']:
                 self.assertTrue((target / f'atlas/assets/{asset}-map.webp').is_file())
             self.assertTrue((target / 'atlas/assets/teleport-spire.png').is_file())
-            for name in ['characters/member-appearance.js', 'assets/characters/custom/member-334454412.png',
-                         'assets/characters/custom/member-334454412-tea.png', 'assets/characters/custom/member-334454412-sleep.png',
-                         'assets/characters/custom/member-53003663.png']:
-                self.assertTrue((target / name).is_file(), name)
+            self.assertTrue((target / 'characters/member-appearance.js').is_file())
+            self.assertFalse((target / 'assets/characters/custom').exists(),
+                             'An empty bootstrap must not publish unlisted member artwork')
             for pattern in ['*preview*', '*before-tea*', 'local-cat*', '*-source.png', '*-prompt.txt', 'local-niangkou-sansan*']:
                 self.assertEqual(list(target.rglob(pattern)), [], pattern)
 

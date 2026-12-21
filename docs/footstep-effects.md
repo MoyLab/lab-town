@@ -69,7 +69,7 @@ const trail = effects.create(() => 0.5);
 
 1. 从现有蘑菇、星星效果或 [花瓣示例](../.agents/skills/create-footstep-effect/assets/petals.js) 开始。把新的 `effects.register(...)` 放入效果目录的 IIFE 内，使用唯一 ID；不同风格追加新 ID，共享效果的修改会影响所有使用者。
 2. 使用本地 HTTP 服务打开 `effects-preview.html`。新注册项自动出现在菜单中，可在不同角色上分别选择，检查方向、停走、入座和同时绘制。
-3. 需要启用时，仅修改自己的登记条目：`"footstepEffect": "effect-id"`。关闭效果时删除该字段。保留角色绑定、身份、活动和巡游路线等其他字段。
+3. 正式启用需在 Core 的可用选项和公开快照校验器同步登记新 ID。成员在 `moylab-avatar` 中调用 `avatar.effects` 和 `avatar.effect_plan` 选择已支持的效果，关闭时传 `none`，由本人确认。
 4. 运行 `node --test`，再运行 `python3 .github/build-pages.py <新的输出目录>`；同时检查本地预览和正式地图构建。验证新效果与另一种效果并存、停止后清理、无画布状态泄漏，查看浏览器控制台。
 5. 通过维护者审核的 PR 发布。效果代码和角色登记不携带活动数据。真实活动由内网统一发布。
 

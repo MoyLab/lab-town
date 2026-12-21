@@ -94,13 +94,39 @@ function routeForActivities(kinds, projectId, idleRouteName) {
 async function loadCharacterImage(member) {
   if (member.appearance !== "custom" || !/^[a-z0-9-]+$/.test(member.role)) return null;
   const image = new Image();
-  image.src = `assets/characters/custom/${member.role}.png`;
+  const path = `assets/characters/custom/${member.role}.png`;
+  let objectURL;
   try {
+    if (member.avatarSha256 !== undefined) {
+      const version = member.avatarSha256;
+      if (typeof version !== "string" || !/^[a-f0-9]{64}$/.test(version)) return null;
+      const res = await fetch(path + "?v=" + version,
+        {credentials:"omit", mode:"same-origin", redirect:"error", cache:"force-cache"});
+      if (res.status !== 200) return null;
+      const raw = await res.arrayBuffer();
+      if (raw.byteLength > 256 * 1024) return null;
+      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", raw));
+      if (Array.from(hash, b => b.toString(16).padStart(2,"0")).join("") !== version) return null;
+      objectURL = URL.createObjectURL(new Blob([raw], {type:"image/png"}));
+    }
+    image.src = objectURL || path;
     await image.decode();
     return image.naturalWidth === 192 && image.naturalHeight === 320 ? image : null;
   } catch {
     return null;
+  } finally {
+    if (objectURL) URL.revokeObjectURL(objectURL);
   }
+}
+
+// A deploy may update the asset roster while an older manifest is still cached.
+function matchesAvatar(member, {avatar}) {
+  if (!avatar) return member.avatarSha256 === undefined;
+  return member.sprite === avatar.sprite &&
+    (member.footstepEffect ?? "none") === avatar.effect &&
+    (member.idleRoute ?? "default") === avatar.route &&
+    (member.appearance === "custom") === !!avatar.sha256 &&
+    (member.avatarSha256 ?? null) === avatar.sha256;
 }
 
 async function loadPublishedMembers(lookup = null) {
@@ -113,7 +139,7 @@ async function loadPublishedMembers(lookup = null) {
     const members = await Promise.all(Object.entries(roster).map(async ([account,member],index) => {
       if (lookup) {
         const profile = publicProfiles.get(account);
-        if (!profile) return null;
+        if (!profile || !matchesAvatar(member, profile)) return null;
         member = {...member, name:profile.name, memberType:profile.memberType};
       } else member = {name:"演示成员 " + (index+1),memberType:"student",...member};
       try {

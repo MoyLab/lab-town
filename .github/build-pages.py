@@ -5,6 +5,7 @@ import os
 import shutil
 import sys
 
+from avatar_release import published_art
 from character_data import validate_site
 from public_release import public_feed, split_modules
 
@@ -34,8 +35,12 @@ def check_changes(files):
 def build(source, destination, *, release=None, key=""):
     context = validate_site(source)
     metadata = {"sourceSha256": None}
-    feed = public_feed(release, key, context, metadata=metadata)
-    allowed = ASSETS.copy()
+    images = {}
+    feed = public_feed(release, key, context, metadata=metadata, images=images)
+    roster, selected, embedded = published_art(context["roster"], feed["members"], images)
+    # Check the reviewed local art library even for unsigned bootstrap builds.
+    # Only files needed by visible signed profiles may reach the output.
+    library = set()
     for member in context["roster"].values():
         if set(member) - {"role", "sprite", "appearance", "characterScale",
                           "footstepEffect", "idleRoute", "animationSet", "poseControls"}:
@@ -43,17 +48,22 @@ def build(source, destination, *, release=None, key=""):
         if member.get("appearance") == "custom":
             suffixes = ("", "-sleep", "-tea") if member.get("animationSet") == "calico" else ("",)
             for suffix in suffixes:
-                allowed.add(f"assets/characters/custom/{member['role']}{suffix}.png")
-    for name in sorted(allowed):
+                library.add(f"assets/characters/custom/{member['role']}{suffix}.png")
+    if not selected <= library:
+        raise ValueError("Unknown artwork")
+    for name in sorted(ASSETS | library):
         path = source / name
         if path.resolve() != source.resolve() / name:
             raise ValueError("Do not publish symlinks")
         if not path.is_file() or not path.stat().st_size:
             raise ValueError("Missing or empty Pages asset: " + name)
     destination.mkdir(parents=True, exist_ok=False)
-    for name in sorted(allowed):
+    for name in sorted(ASSETS | selected):
         (destination / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source / name, destination / name)
+    for name, raw in embedded.items():
+        (destination / name).parent.mkdir(parents=True, exist_ok=True)
+        (destination / name).write_bytes(raw)
     index = destination / "index.html"
     public_lines = []
     in_demo_section = False
@@ -68,14 +78,6 @@ def build(source, destination, *, release=None, key=""):
         raise ValueError("Unclosed local demo section")
     html = "".join(public_lines).replace('<html lang="zh-CN">', '<html lang="zh-CN" data-public>')
     index.write_text(html, encoding="utf-8")
-    # Only signed profiles are visible. Unknown artwork uses a standard sprite.
-    roster = {}
-    for profile in feed["members"]:
-        account = profile["id"][7:]
-        art = context["roster"].get(account, {"role": profile["id"], "sprite": 0})
-        roster[account] = {**art, "name": profile["name"], "memberType": profile["memberType"]}
-    if len({item["role"] for item in roster.values()}) != len(roster):
-        raise ValueError("Ambiguous visual binding")
     (destination / "member-status").mkdir(exist_ok=True)
     (destination / "member-status/roster.json").write_text(json.dumps(roster, ensure_ascii=False), encoding="utf-8")
     split_modules(destination, feed, metadata)

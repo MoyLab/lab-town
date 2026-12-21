@@ -16,12 +16,12 @@
 
 ## v2 数据约定
 
-验签入口为 [public_release.py](../.github/public_release.py)。输入是最多 512 KiB 的 JSON 对象，仅含 `data` 与 `signature`。将 `data` 按键排序、紧凑 UTF-8 编码，末尾加换行。对 ASCII 文本 `MoyLab/lab-town/public-v2`、换行和这些字节验证 Ed25519 签名。输出 `public.json` 只保留已验证且仍有效的业务字段。
+验签入口为 [public_release.py](../.github/public_release.py)。输入是最多 1 MiB 的 JSON 对象，仅含 `data` 与 `signature`。将 `data` 按键排序、紧凑 UTF-8 编码，末尾加换行。对 ASCII 文本 `MoyLab/lab-town/public-v2`、换行和这些字节验证 Ed25519 签名。输出 `public.json` 只保留已验证且仍有效的业务字段。
 
 | 字段 | 含义 |
 |---|---|
 | `version` | 整数 2 |
-| `members[]` | 仅含已同意公开的 `id`、`name`、`memberType` |
+| `members[]` | 已同意公开的 `id`、`name`、`memberType` 和可选的 `avatar` |
 | `entries[]` | `id`、`kind`、`title`、`url`、`expiresAt`。类型为 paper、patent、project 或 resource |
 | `characters[]` | `id` 为 member- 加已同意公开的 GitHub 数字账号。仅有本次获准分享的 `activity` 和 `presence`，两者可分别为空 |
 | `activity` | `kind` 和 `expiresAt`。仅展示读书、写作、项目或通用差旅状态 |
@@ -30,6 +30,25 @@
 所有时间均为 UTC 秒精度，以 Z 结尾。协议不含坐标、树位、动画和渲染引擎字段。二维地图通过 [modules/town-catalog.js](../site/modules/town-catalog.js) 分配建筑和果树，超出容量的记录仍可在地区图鉴中查阅。工具街建筑可以保留，只有快照中有效的已登记工具资源才启用链接。跨区意图显示为到访计划。三维客户端可读取同一份数据，自行选择布局。
 
 美术登记只保留角色与图集映射。展示身份和昵称由本人在 Core 确认，未绑定图集时使用预设。禁止将私人资料加入登记表。角色的真实活动与业务条目均走内网 Core。`site/town-catalog.json` 和单个角色状态文件只供本地演示，构建不会将其复制到站点。新增业务能力先提供内网受限接口、Skill 和人工确认，再同步更新协议、验证器和渲染测试。
+
+### 人物形象与撤回
+
+成员在 Core 使用 `moylab-avatar` 选择预设、提交图集或更换足迹。新成员无需提交代码 PR。只有获准展示的成员才进入快照，私有套装名、文件路径、审核记录和历史版本均不出站。签名分支一经推送即可被访问，PNG 的 Base64 文本也属于公开内容。
+
+[形象校验器](../.github/avatar_release.py) 只接受以下四个字段齐全的 `avatar` 对象。
+
+| 字段 | 范围 |
+|---|---|
+| `sprite` | 整数 0–3，作为预设或自定义图片不可用时的备用形象 |
+| `effect` | `none`、`mushrooms`、`stars` |
+| `route` | `default`、`town-roam` |
+| `png` | 预设用 null。自定义图集使用标准 Base64 编码，解码后最多 256 KiB |
+
+图集必须已由 Core 规范化为 192 × 320、8 位 RGBA 非隔行 PNG。只允许 IHDR、单个 IDAT 和 IEND，每行滤波方式为 0。全透明像素的 RGB 为零，前 13 格各有透明区域和角色像素，末两格全透明。快照超限时停止发布，不能截断。升级时先合并支持此格式的构建器，再发带形象的快照。
+
+构建器只复制当前快照需要的素材。未提供 `avatar` 的旧资料按数字账号匹配已审核的本地图集，未匹配时使用默认预设。显式 `png: null` 始终切回预设，即使仓库还留有旧图。撤回图集但保留人物时，Core 必须显式提供预设选项，回滚时也需检查，避免重新展示旧图。专属动作仅随匹配的原角色图集发布。撤回整个人物会使下一份站点构建省略该角色的所有素材。
+
+客户端所用的 `data/members.json` 和 `public.json` 将 `avatar.png` 替换为 `avatar.sha256`（PNG 字节摘要，预设为 null）。文件名由受审核的角色绑定决定。浏览器比对本次角色登记和成员模块，用版本化 URL 获取图集，核对摘要后再解码。图集加载失败时使用预设。`sourceSha256` 始终覆盖含原始图片的整份签名数据。
 
 ## 静态模块
 
