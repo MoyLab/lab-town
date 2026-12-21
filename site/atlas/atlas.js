@@ -37,7 +37,8 @@ function installAtlas(catalog, members, tools) {
   let lastSpotlight = regions[0];
 
   function visibleRecords(region) {
-    return region.records.filter(item => mode === "example" || !item.example);
+    return region.records.filter(item => (mode === "example" || !item.example) &&
+      (!item.expiresAt || Date.parse(item.expiresAt) > Date.now()));
   }
 
   function getRoute() {
@@ -46,7 +47,8 @@ function installAtlas(catalog, members, tools) {
     if (page === "region" && region && !itemId && !extra.length) return {page, region};
     if (page === "building" && region && !itemId && !extra.length) return {page, region};
     if (page === "item" && region && !extra.length) {
-      const item = region.records.find(record => record.id === itemId);
+      const item = region.records.find(record => record.id === itemId &&
+        (!record.expiresAt || Date.parse(record.expiresAt) > Date.now()));
       if (item) return {page, region, item};
     }
     if (!page || page === "home") return {page: "home", region: setById("community")};

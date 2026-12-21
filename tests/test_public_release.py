@@ -1,0 +1,93 @@
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from test_public_build import ROOT, module
+
+
+def sign(data):
+    # Independent producer in the public repository. No secrets on disk.
+    script = """
+const crypto=require("node:crypto");
+const pair=crypto.generateKeyPairSync("ed25519");
+const bytes=Buffer.concat([Buffer.from("MoyLab/lab-town/public-v1\\n"),require("fs").readFileSync(0)]);
+console.log(JSON.stringify([pair.publicKey.export({type:"spki",format:"der"}).toString("base64"),
+  crypto.sign(null,bytes,pair.privateKey).toString("base64")]));
+"""
+    raw = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n"
+    key, signature = json.loads(subprocess.check_output(["node", "-e", script], input=raw.encode()))
+    return key, {"data": data, "signature": signature}
+
+
+class PublicReleaseTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name)
+        self.target = self.path / "_site"
+        self.source = self.path / "site"
+        shutil.copytree(ROOT / "site", self.source)
+        self.file = self.path / "snapshot.json"
+        self.end = (datetime.now(timezone.utc) + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.paper = dict(kind="paper", title="研究成果", url="https://arxiv.org/abs/2401.12345",
+                          expiresAt=self.end, id="a"*32)
+        self.person = dict(id="member-236174621", activity=dict(kind="study", expiresAt=self.end),
+                           presence=dict(regionId="community", placeId="library", behavior="stay", expiresAt=self.end))
+        self.data = dict(version=1, entries=[self.paper], characters=[self.person])
+
+    def build(self, key, envelope):
+        self.file.write_text(json.dumps(envelope))
+        module.build(self.source, self.target, release=self.file, key=key)
+
+    def test_signed_publication_is_the_only_feed(self):
+        self.data["entries"].append(dict(self.paper, id="b"*32, expiresAt="2020-01-01T00:00:00Z"))
+        for name in ("secret.env", "private.json", "debug.js", "member-status/other.json"):
+            (self.source / name).write_text("PRIVATE_CANARY")
+        self.build(*sign(self.data))
+        self.assertEqual(json.loads((self.target / "public.json").read_bytes()), {
+            "version": 1, "entries": [self.paper], "characters": [self.person]})
+        self.assertIn("data-public", (self.target / "index.html").read_text())
+        for name in ("secret.env", "private.json", "debug.js", "town-catalog.json",
+                     "member-status/ruguoh.json", "member-status/other.json"):
+            self.assertFalse((self.target / name).exists(), name)
+
+    def test_cannot_override_or_publish_extra_fields(self):
+        key, envelope = sign(self.data)
+        for bad in ["", sign(self.data)[0]]:
+            with self.assertRaises(ValueError):
+                self.build(bad, envelope)
+        self.paper["title"] = "Changed after approval"
+        with self.assertRaises(ValueError):
+            self.build(key, envelope)
+        for row in [dict(self.paper, token="oops"), dict(self.paper, url="https://localhost/resource"),
+                    dict(self.paper, url="https://doi.org/10.1234/a?secret=x"),
+                    dict(self.paper, title="mail me at secret@example.org"), dict(self.paper, title="myl_" + "u"*42)]:
+            with self.assertRaises(ValueError):
+                self.build(*sign({**self.data, "entries": [row]}))
+        for person in [dict(self.person, id="member-999"), dict(self.person, email="oops"),
+                       dict(self.person, presence=dict(self.person["presence"], placeId="lighthouse"))]:
+            with self.assertRaises(ValueError):
+                self.build(*sign({**self.data, "characters": [person]}))
+        with self.assertRaises(ValueError):
+            self.build(*sign(dict(self.data, version=2)))
+        with self.assertRaises(ValueError):
+            module.build(self.source, self.target, key=key)
+        self.assertFalse(self.target.exists())
+
+    def test_tool_links_are_exact_and_resource_only(self):
+        row = dict(self.paper, kind="resource", url="https://www.modelgo.li/")
+        for bad in [dict(row, kind="paper"), dict(row, url=row["url"] + "internal")]:
+            with self.assertRaises(ValueError):
+                self.build(*sign({**self.data, "entries": [bad]}))
+        self.build(*sign({**self.data, "entries": [row]}))
+        self.assertEqual(json.loads((self.target / "public.json").read_bytes())["entries"], [row])
+
+    def test_no_key_bootstrap_does_not_ingest_local_activity(self):
+        module.build(self.source, self.target)
+        self.assertEqual(json.loads((self.target / "public.json").read_bytes()),
+                         {"version": 1, "entries": [], "characters": []})
+        self.assertFalse(list(self.target.rglob("ruguoh.json")))

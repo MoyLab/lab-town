@@ -1,12 +1,63 @@
 const publishedProjectRoutes = new Map();
+const publicPage = typeof document !== "undefined" && document.documentElement?.hasAttribute("data-public");
+const publicCharacters = new Map();
+
+// Only this renderer assigns plots, trees and sprites. Extra items stay in the atlas.
+function townFromSnapshot(data, now = Date.now()) {
+  if (data.version !== 1 || !Array.isArray(data.entries) || !Array.isArray(data.characters))
+    throw new Error("Unsupported public data");
+  const projects = [], outputs = [], resources = [];
+  const counts = {paper: 0, patent: 0};
+  for (const {kind, title, id, url, expiresAt} of data.entries) {
+    if (!(Date.parse(expiresAt) > now) || !/^https:\/\//.test(url)) continue;
+    const item = {id, url, visible: true, expiresAt};
+    if (kind === "project") {
+      const index = projects.length;
+      projects.push({...item, name: title, building: index % 5, stage: "finished", showcase: true,
+        plotId: index < 10 ? "C" + String(index + 1).padStart(2,"0") : null});
+    } else if (kind === "resource") {
+      resources.push({...item, name: title, category: "tool"});
+    } else if (kind === "paper" || kind === "patent") {
+      const seq = ++counts[kind];
+      const treeId = seq <= (kind === "paper" ? 24 : 12) ? kind + "-" + seq : null;
+      const [,host,path] = url.match(/^https:\/\/([^/]+)\/(.*)$/);
+      const identifier = host === "doi.org" ? "DOI " + path : host === "arxiv.org" ?
+        "arXiv " + path.slice(4) : "专利号 " + path.split("/")[1];
+      outputs.push({...item, kind, title, treeId, identifier, formatted: true});
+    }
+  }
+  for (const row of data.characters) publicCharacters.set(row.id, row);
+  return {projects, outputs, resources};
+}
+
+// Keep the existing streetscape even when none of its links are approved.
+function publishedTools(sites, resources, now = Date.now()) {
+  if (!publicPage) return sites;
+  const approved = new Map(resources.filter(r => Date.parse(r.expiresAt) > now).map(r => [r.url, r]));
+  return sites.filter(site => approved.has(site.url)).map(site => ({...site, ...approved.get(site.url)}));
+}
+
+function publicCharacter(account, now = Date.now()) {
+  const {activity, presence} = publicCharacters.get("member-" + account) || {};
+  const status = {activities: Date.parse(activity?.expiresAt) > now ? [activity] : []};
+  if (Date.parse(presence?.expiresAt) > now) {
+    if (presence.regionId === "community") {
+      status.presence = {destinationId: presence.placeId, behavior: presence.behavior, expiresAt: presence.expiresAt};
+    } else status.district = presence;
+  }
+  return status;
+}
 
 async function loadTownCatalog() {
   const empty = {projects: [], outputs: [], resources: []};
   if (location.protocol === "file:") return empty;
   try {
-    const response = await fetch("town-catalog.json", {cache: "no-cache"});
+    publicCharacters.clear();
+    const response = await fetch(publicPage ? "public.json" : "town-catalog.json",
+      {cache: "no-cache", mode: "same-origin", credentials: publicPage ? "omit" : "same-origin", redirect: "error"});
     if (!response.ok) throw new Error("Town catalog unavailable.");
     const data = await response.json();
+    if (publicPage) return townFromSnapshot(data);
     return Object.fromEntries(Object.keys(empty).map(key => [key, data[key].filter(record => record.visible)]));
   } catch (error) {
     console.warn("Town catalog unavailable.", error);

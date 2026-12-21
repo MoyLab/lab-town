@@ -103,23 +103,24 @@ async function loadCharacterImage(member) {
   }
 }
 
-async function loadPublishedMembers() {
+async function loadPublishedMembers(lookup = null) {
   // The existing file:// map preview works independently of published data.
   if (location.protocol === "file:") return;
   try {
     const response = await fetch("member-status/roster.json", {cache: "no-cache"});
     if (!response.ok) throw new Error("Member roster unavailable.");
     const roster = await response.json();
-    const members = await Promise.all(Object.values(roster).map(async member => {
+    const members = await Promise.all(Object.entries(roster).map(async ([account,member]) => {
       try {
         const [response, characterImage, animationImages] = await Promise.all([
-          fetch(`member-status/${member.role}.json`, {cache: "no-cache"}),
+          lookup ? null : fetch(`member-status/${member.role}.json`, {cache: "no-cache"}),
           loadCharacterImage(member),
           loadMemberAnimationImages(member),
         ]);
-        if (!response.ok && response.status !== 404) return null;
-        const {activities = [], presence} = response.ok ? await response.json() : {activities: []};
-        return {...member, characterImage, animationImages, presence, activities: activities.map(activity => ({
+        if (response && !response.ok && response.status !== 404) return null;
+        const {activities = [], presence, district} = lookup ? lookup(account) :
+          response.ok ? await response.json() : {activities: []};
+        return {...member, characterImage, animationImages, presence, district, activities: activities.map(activity => ({
           kind: activity.kind, expiresAt: Date.parse(activity.expiresAt), projectId: activity.projectId,
         }))};
       } catch (error) {

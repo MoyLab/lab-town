@@ -322,7 +322,7 @@ function toolSign(site) {
     });
   });
 }
-function installToolBuildings() {
+function installToolBuildings(tools) {
   const links=document.querySelector("#tool-links");
   for(const site of toolSites) {
     const building=projectBuildings[site.building];
@@ -336,16 +336,18 @@ function installToolBuildings() {
       toolSign(site);
     }));
 
+    const tool=tools.find(item=>item.building===site.building);
+    if(!tool) continue;
     const link=document.createElement("a");
     link.className="tool-link";
-    link.href=site.url;
-    link.title=site.name;
+    link.href=tool.url;
+    link.title=tool.name;
     link.style.left=`${x+centralOffset}px`;
     link.style.top=`${y}px`;
     link.style.width=`${width}px`;
     link.style.height=`${height}px`;
     const sign=document.createElement("span");
-    sign.textContent=site.name;
+    sign.textContent=tool.name;
     link.append(sign);
     links.append(link);
   }
@@ -696,7 +698,9 @@ Promise.all([loadTownCatalog(),terrain.decode(),objects.decode(),statusIcons.dec
     if(original.travel || original.completion) sceneryLayers.push(sceneryLayer(original.y,()=>draw(original)));
     else editorAttach("site-"+index,original,draw,original.w,original.h);
   }
-  installToolBuildings();
+  const tools=publishedTools(toolSites, resources);
+  if(publicPage) resources=resources.filter(r=>!toolSites.some(site=>site.url===r.url));
+  installToolBuildings(tools);
   installPublishedProjects(projects);
   installOrchard(outputs);
   installPublishedResources(resources);
@@ -706,9 +710,9 @@ Promise.all([loadTownCatalog(),terrain.decode(),objects.decode(),statusIcons.dec
     installMapEditor();
   }
   render();
-  loadPublishedMembers().then(() => {
+  loadPublishedMembers(publicPage ? publicCharacter : null).then(() => {
     render();
-    window.TownAtlas?.start({projects, outputs, resources}, publishedMembers, toolSites);
+    window.TownAtlas?.start({projects, outputs, resources}, publishedMembers, tools);
   });
   planSelector?.addEventListener("change",()=>{
     planView=planSelector.value;

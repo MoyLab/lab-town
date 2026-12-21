@@ -1,32 +1,39 @@
 // The current town is the only roster, catalog and tool directory.
 function buildTownRegions({outputs, projects, resources}, members, tools, demos = {}) {
   const records = new Map();
-  function add(region, id, title, type, summary, detail, url) {
+  function add(region, id, title, type, summary, detail, url, expiresAt) {
     if (!records.has(region)) records.set(region, []);
     const link = /^https:\/\//i.test(url) ? url : null;
-    records.get(region).push({id, title, type, summary, detail, url: link});
+    records.get(region).push({id, title, type, summary, detail, url: link, expiresAt});
   }
-  for (const {kind,id,title,identifier,url} of outputs.filter(item => item.visible)) {
+  for (const {kind,id,title,identifier,url,formatted,expiresAt} of outputs.filter(item => item.visible)) {
     const paper = kind === "paper";
     add(paper ? "papers" : "patents", id, title, paper ? "论文" : "专利",
-      (paper ? "DOI " : "专利号 ") + identifier, "打开原站查阅完整资料。", url);
+      formatted ? identifier : (paper ? "DOI " : "专利号 ") + identifier, "打开原站查阅完整资料。", url, expiresAt);
   }
-  for (const {id,name,plotId,stage,url} of projects.filter(item => item.visible)) {
-    add("projects", id, name, stage === "finished" ? "已建成" : "建设中",
-      "小镇地块 " + plotId, url ? "打开原站了解项目进展。" : "可在小镇的项目地块查看建筑。", url);
+  for (const {id,name,plotId,stage,url,showcase,expiresAt} of projects.filter(item => item.visible)) {
+    add("projects", id, name, showcase ? "公开项目" : stage === "finished" ? "已建成" : "建设中",
+      plotId ? "小镇地块 " + plotId : "山城项目会馆", url ? "打开原站了解项目进展。" : "可在小镇的项目地块查看建筑。", url, expiresAt);
   }
   const categories = {news:"资讯", paper:"论文推荐", data:"数据集", tool:"工具", quota:"额度说明"};
-  for (const {id,name,category,url} of resources.filter(item => item.visible)) {
-    add("resources", id, name, categories[category], "资源农田 · " + categories[category], "打开原站查看资源。", url);
+  for (const {id,name,category,url,expiresAt} of resources.filter(item => item.visible)) {
+    add("resources", id, name, categories[category], "资源农田 · " + categories[category], "打开原站查看资源。", url, expiresAt);
   }
   for (const tool of tools) {
-    add("tools", "tool-" + tool.building, tool.name, "工具", "小镇工具街", "打开原站使用这项工具。", tool.url);
+    add("tools", "tool-" + tool.building, tool.name, "工具", "小镇工具街", "打开原站使用这项工具。", tool.url, tool.expiresAt);
   }
   for (const member of members) {
     const type = member.memberType === "teacher" ? "老师" : "学生";
     add("community", member.role, member.name, type, "实验室成员 · " + type, member.name + " 已入住小镇。");
-    if (member.activities.some(a => a.kind === "travel" && a.expiresAt > Date.now())) {
-      add("travel", member.role, member.name, "差旅", "当前公开状态为差旅。", "这里只展示成员公开的活动状态。");
+    const district = member.district;
+    if (district && Date.parse(district.expiresAt) > Date.now()) {
+      add(district.regionId, "visitor-" + member.role, member.name, "到访计划",
+        district.behavior === "stay" ? "计划在地标停留" : "计划在附近闲逛",
+        "公开的游戏地点意图，不代表实际位置。", null, district.expiresAt);
+    }
+    const trip = member.activities.find(a => a.kind === "travel" && a.expiresAt > Date.now());
+    if (trip && district?.regionId !== "travel") {
+      add("travel", member.role, member.name, "差旅", "当前公开状态为差旅。", "这里只展示成员公开的活动状态。", null, new Date(trip.expiresAt).toISOString());
     }
   }
   function scene(id, label, [x, y, w, h] = [34, 15, 35, 38], labelOffsetX = 0) {

@@ -1,25 +1,49 @@
 """Prepare the public map without the local demo entry points."""
 from pathlib import Path
 import json
+import os
 import shutil
 import sys
 
-from town_catalog import validate_catalog
 from character_data import validate_site
+from public_release import public_feed
 
 
-def build(source, destination):
-    catalog = validate_catalog((source / "town-catalog.json").read_text(encoding="utf-8"))
-    validate_site(source)
-    shutil.copytree(
-        source, destination,
-        ignore=shutil.ignore_patterns(
-            "town-demo.js", "examples.js", "preview.html", "orchard-result.html", "effects-preview.html",
-            "cat-preview.html", "local-cat*", "tea-preview.js", "tea-animation.js",
-            "character-preview.html", "appearance-preview.html", "appearance-preview.js", "character-preview.js", "*.before-tea",
-            "local-niangkou-sansan*", "*-prompt.txt", "*-source.png",
-        ),
-    )
+# Reviewed rendering inputs only. Never recursively publish arbitrary source files.
+ASSETS = set("""
+index.html moylab-parchment.svg character-control.js character-destinations.json
+town-catalog.js town-header.js town-map.js town-layout-default.js town-editor.js town-plan.js
+town-coffee.js town-farm.js town-orchard.js member-appearance.js member-status.js
+member-effects.js footstep-effects.js member-status/roster.json
+atlas/atlas.css atlas/atlas.js atlas/journey.js atlas/regions.js atlas/teleport.css atlas/teleport.js
+atlas/assets/teleport-spire.png batch-01/terrain-16.json batch-01/terrain-16.png
+batch-01/buildings-and-props.png batch-01/scenery-v2.png batch-02/buildings.js
+batch-02/project-buildings.png batch-03/actors.js batch-03/members-v2.png batch-03/status-icons.png
+batch-04/coffee-shop.png batch-04/orchard-trees.png batch-04/resource-crops.png
+batch-04/seedling.png batch-04/travel-landmarks.png
+""".split())
+ASSETS.update(f"atlas/assets/{name}-map.webp" for name in
+              ("valley", "papers", "patents", "projects", "resources", "tools", "travel"))
+
+
+def build(source, destination, *, release=None, key=""):
+    context = validate_site(source)
+    feed = public_feed(release, key, context)
+    allowed = ASSETS.copy()
+    for member in context["roster"].values():
+        if set(member) - {"name", "role", "sprite", "appearance", "memberType", "characterScale",
+                          "footstepEffect", "idleRoute", "animationSet", "poseControls"}:
+            raise ValueError("Unexpected roster fields")
+        for suffix in ("", "-sleep", "-tea"):
+            allowed.add(f"member-characters/{member['role']}{suffix}.png")
+    destination.mkdir(parents=True, exist_ok=False)
+    for name in sorted(allowed):
+        path = source / name
+        if path.resolve() != source.resolve() / name:
+            raise ValueError("Do not publish symlinks")
+        if path.is_file():
+            (destination / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, destination / name)
     index = destination / "index.html"
     public_lines = []
     in_demo_section = False
@@ -32,10 +56,12 @@ def build(source, destination):
             public_lines.append(line)
     if in_demo_section:
         raise ValueError("Unclosed local demo section")
-    index.write_text("".join(public_lines), encoding="utf-8")
-    public_catalog = {group: [record for record in records if record["visible"]] for group, records in catalog.items()}
-    (destination / "town-catalog.json").write_text(json.dumps(public_catalog, ensure_ascii=False) + "\n", encoding="utf-8")
+    html = "".join(public_lines).replace('<html lang="zh-CN">', '<html lang="zh-CN" data-public>')
+    index.write_text(html, encoding="utf-8")
+    (destination / "public.json").write_text(json.dumps(feed, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
-    build(Path("site"), Path(sys.argv[1]))
+    release = Path("public/snapshot.json")
+    build(Path("site"), Path(sys.argv[1]), release=release if os.path.lexists(release) else None,
+          key=os.environ.get("MOYLAB_PAGES_KEY", ""))
