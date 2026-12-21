@@ -110,7 +110,8 @@ async function loadPublishedMembers(lookup = null) {
     const response = await fetch("member-status/roster.json", {cache: "no-cache"});
     if (!response.ok) throw new Error("Member roster unavailable.");
     const roster = await response.json();
-    const members = await Promise.all(Object.entries(roster).map(async ([account,member]) => {
+    const members = await Promise.all(Object.entries(roster).map(async ([account,member],index) => {
+      if (!lookup) member = {name:"演示成员 " + (index+1),memberType:"student",...member};
       try {
         const [response, characterImage, animationImages] = await Promise.all([
           lookup ? null : fetch(`member-status/${member.role}.json`, {cache: "no-cache"}),

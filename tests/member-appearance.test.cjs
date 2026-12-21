@@ -31,10 +31,10 @@ test('sleep atlas uses four distinct 2x2 crops and carry uses 4x4',()=>{
   assert.deepEqual(calls.map(a=>a.slice(1,5)),[[0,0,627,627],[627,0,627,627],[0,627,627,627],[627,627,627,627]]);
   calls.length=0;s.paintMemberAnimation(ctx,image,actions.find(a=>a.id==='carry'),0,0,0);assert.deepEqual(calls[0].slice(1,5),[0,940.5,313.5,313.5]);
 });
-test('registered users have exactly the intended names and four final assets',()=>{
+test('art index contains only appearance settings and the final assets',()=>{
   const roster=JSON.parse(fs.readFileSync(path.join(root,'site/member-status/roster.json')));
-  assert.equal(roster['334454412'].name,'娘口三三');assert.equal(roster['53003663'].name,'Rhein');
-  assert.equal(roster['334454412'].memberType,'student');assert.equal(roster['53003663'].memberType,'student');
+  for (const item of Object.values(roster)) {
+    assert.equal('name' in item || 'memberType' in item,false);
+  }
   for(const file of ['member-334454412.png','member-334454412-tea.png','member-334454412-sleep.png','member-53003663.png'])assert.ok(fs.existsSync(path.join(root,'site/assets/characters/custom',file)));
-  assert.equal(Object.values(roster).filter(member=>member.name.startsWith('Rhein')).length,1);
 });

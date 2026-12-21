@@ -47,21 +47,21 @@ def check_signature(raw, key):
             and isinstance(sig, str) and re.fullmatch(r"[a-zA-Z0-9+/]{86}==", sig), "Missing/invalid release key or signature")
     encoded = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     result = subprocess.run(["node", "-e", VERIFY, key, sig], timeout=10, capture_output=True,
-                            input=("MoyLab/lab-town/public-v1\n" + encoded + "\n").encode())
+                            input=("MoyLab/lab-town/public-v2\n" + encoded + "\n").encode())
     require(result.returncode == 0, "Invalid publisher signature")
     return data
 
 
 def public_feed(release, key, context):
-    feed = {"version": 1, "entries": [], "characters": []}
+    feed = {"version": 2, "members": [], "entries": [], "characters": []}
     if release is None:
         require(not key, "Once a key is configured, even an empty release must be signed")
         return feed
     require(not release.is_symlink() and release.is_file() and release.stat().st_size <= 524288,
             "Invalid release file")
     data = check_signature(release.read_bytes(), key)
-    exact(data, "version", "entries", "characters")
-    require(type(data["version"]) is int and data["version"] == 1 and isinstance(data["entries"], list)
+    exact(data, "version", "members", "entries", "characters")
+    require(type(data["version"]) is int and data["version"] == 2 and isinstance(data["members"], list) and isinstance(data["entries"], list)
             and isinstance(data["characters"], list), "Unsupported public protocol")
     now = datetime.now(timezone.utc)
     seen = set()
@@ -81,11 +81,22 @@ def public_feed(release, key, context):
         if timestamp(row["expiresAt"], now) > now:
             feed["entries"].append(row)
 
+    members = set()
+    for row in data["members"]:
+        exact(row, "id", "name", "memberType")
+        ident, name = row["id"], row["name"]
+        require(isinstance(ident, str) and re.fullmatch(r"member-[1-9][0-9]{0,18}", ident)
+                and ident not in members and row["memberType"] in ("student", "teacher")
+                and isinstance(name, str) and name.strip() == name and 0 < len(name) <= 32
+                and not PRIVATE.search(unicodedata.normalize("NFKC", name))
+                and all(not unicodedata.category(c).startswith("C") for c in name), "Invalid member profile")
+        members.add(ident)
+        feed["members"].append(row)
     fixed = {place["id"] for place in context["destinations"] if place["source"] == "fixed"}
     for row in data["characters"]:
         exact(row, "id", "activity", "presence")
         role = row["id"]
-        require(isinstance(role, str) and role.startswith("member-") and role[7:] in context["roster"]
+        require(isinstance(role, str) and role in members
                 and role not in seen, "Unregistered or repeated public character")
         seen.add(role)
         activity, presence = row["activity"], row["presence"]

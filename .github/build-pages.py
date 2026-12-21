@@ -14,7 +14,7 @@ ASSETS = set("""
 index.html moylab-parchment.svg characters/character-control.js character-destinations.json
 modules/town-catalog.js engine/town-header.js engine/town-map.js engine/town-layout-default.js engine/town-editor.js engine/town-plan.js
 modules/town-coffee.js modules/town-farm.js modules/town-orchard.js characters/member-appearance.js characters/member-status.js
-effects/member-effects.js effects/footstep-effects.js member-status/roster.json
+effects/member-effects.js effects/footstep-effects.js
 atlas/atlas.css atlas/atlas.js atlas/journey.js atlas/regions.js atlas/teleport.css atlas/teleport.js
 atlas/assets/teleport-spire.png assets/terrain/terrain-16.json assets/terrain/terrain-16.png
 assets/terrain/buildings-and-props.png assets/terrain/scenery-v2.png assets/buildings/buildings.js
@@ -31,7 +31,7 @@ def build(source, destination, *, release=None, key=""):
     feed = public_feed(release, key, context)
     allowed = ASSETS.copy()
     for member in context["roster"].values():
-        if set(member) - {"name", "role", "sprite", "appearance", "memberType", "characterScale",
+        if set(member) - {"role", "sprite", "appearance", "characterScale",
                           "footstepEffect", "idleRoute", "animationSet", "poseControls"}:
             raise ValueError("Unexpected roster fields")
         for suffix in ("", "-sleep", "-tea"):
@@ -58,6 +58,16 @@ def build(source, destination, *, release=None, key=""):
         raise ValueError("Unclosed local demo section")
     html = "".join(public_lines).replace('<html lang="zh-CN">', '<html lang="zh-CN" data-public>')
     index.write_text(html, encoding="utf-8")
+    # Only signed profiles are visible. Unknown artwork uses a standard sprite.
+    roster = {}
+    for profile in feed["members"]:
+        account = profile["id"][7:]
+        art = context["roster"].get(account, {"role": profile["id"], "sprite": 0})
+        roster[account] = {**art, "name": profile["name"], "memberType": profile["memberType"]}
+    if len({item["role"] for item in roster.values()}) != len(roster):
+        raise ValueError("Ambiguous visual binding")
+    (destination / "member-status").mkdir(exist_ok=True)
+    (destination / "member-status/roster.json").write_text(json.dumps(roster, ensure_ascii=False), encoding="utf-8")
     (destination / "public.json").write_text(json.dumps(feed, ensure_ascii=False) + "\n", encoding="utf-8")
 
 

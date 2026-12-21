@@ -4,7 +4,7 @@
 
 | 数据入口 | 用途 |
 |---|---|
-| site/member-status/roster.json | GitHub 用户 ID、角色 ID、公开显示名称、成员身份、预设角色编号、可选自定义形象、行走特效 `footstepEffect` 和空闲路线 `idleRoute`，由维护者审核 |
+| site/member-status/roster.json | GitHub 数字 ID、角色 ID、预设角色编号、可选自定义形象、行走特效 `footstepEffect` 和空闲路线 `idleRoute`，由维护者审核 |
 | site/assets/characters/custom/<角色ID>.png | 可公开的透明自定义角色图集 |
 | site/member-status/<角色ID>.json | 仅限本地模拟活动和游戏意图 |
 | site/town-catalog.json | 仅限本地模拟目录 |
@@ -43,7 +43,7 @@
 
 成员随时可以停止设备定位、取消城市公开或请求移除已公开的个人信息。处理这些撤回请求和公开地图浏览无需先创建角色。
 
-公开站点从登记表读取昵称、身份和形象。成员可以选现有四款预设，或提交符合[图集约定](../site/assets/characters/README.md#自定义角色图集)的自定义形象。创建与修改角色由维护者审查 PR。后续自助入驻应由 GitHub 校验 PR 作者身份和写权限，并以该作者的数字 ID 自动建立唯一角色绑定。
+正式站点只从签名快照读取昵称与展示身份，登记表仅保留美术绑定。成员可以选现有四款预设，或提交符合[图集约定](../site/assets/characters/README.md#自定义角色图集)的自定义形象。创建与修改角色由维护者审查 PR。后续自助入驻应由 GitHub 校验 PR 作者身份和写权限，并以该作者的数字 ID 自动建立唯一角色绑定。
 
 在本地打开 site/index.html 检查地图预览。正式入口未接通时，可用现有角色、果园与地标演示验证视觉设计。提交前只暂存本次相关文件。用户授权提交后，由其身份创建 PR，合并结果以 Pages 部署为准。
 

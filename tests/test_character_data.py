@@ -28,7 +28,7 @@ class CharacterDataTests(unittest.TestCase):
         self.now = datetime.now(timezone.utc).replace(microsecond=0)
         self.expires = (self.now + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.old = (self.now - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        self.put("member-status/roster.json", {"123": {"role": "mario", "name": "Mario", "memberType": "student", "sprite": 2}, "456": {"role": "other", "name": "Other", "memberType": "student", "sprite": 0}})
+        self.put("member-status/roster.json", {"123": {"role": "mario", "sprite": 2}, "456": {"role": "other", "sprite": 0}})
         self.put("member-status/mario.json", {"activities": [{"kind": "writing", "expiresAt": self.expires}]})
         self.put("member-status/other.json", {"activities": []})
         self.put("town-catalog.json", {"projects": [], "outputs": [], "resources": []})

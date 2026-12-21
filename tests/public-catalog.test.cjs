@@ -27,7 +27,7 @@ test("Pages needs just the same-origin snapshot, excludes expired rows, maps arX
     url:"https://arxiv.org/abs/2401.12345",expiresAt:future}));
   rows.push({kind:"project",id:"a",title:"Demo",expiresAt:future,url:"https://doi.org/10.1234/s"});
   rows.push({kind:"patent",id:"old",title:"Expired",expiresAt:"2000-01-01T00:00:00Z"});
-  const contents={version:1, entries:rows, characters:[
+  const contents={version:2, members:[], entries:rows, characters:[
     {id:"member-123", activity:{kind:"writing",expiresAt:future},
      presence:{regionId:"papers",placeId:"sakura-library",behavior:"stay",expiresAt:future}},
   ]};

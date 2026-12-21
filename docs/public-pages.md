@@ -6,17 +6,18 @@
 
 1. 在 Settings → Pages 选择 GitHub Actions。使用部署工作流，保护 main 和负责构建、验签的文件。不得将整个 `site/` 目录直接发布。
 2. 核对 Core 发布人员提供的 Ed25519 公钥。在仓库 Actions 变量中配置 `MOYLAB_PAGES_KEY`，格式为 SPKI DER 的单行标准 Base64。仓库只需要公钥，禁止在 PR 中附私钥、令牌和内网样例。
-3. 同步安排首个签名快照。没有公钥且没有快照时只显示静态场景和已公开的美术登记。一旦配置公钥，即使全空也必须提供签名文件。缺少公钥、有误的签名、未知字段和未登记的角色会阻止构建。不要以删除校验来应急。
+3. 同步安排首个签名快照。没有公钥且没有快照时只显示静态场景和已公开的静态建筑。一旦配置公钥，即使全空也必须提供签名文件。缺少公钥、有误的签名、未知字段和未登记的角色会阻止构建。不要以删除校验来应急。
 4. 数据 PR 的唯一改动应是 `public/snapshot.json`。核对摘要、有效期、更新及撤回范围，并向发布人员确认仍是最新批准版本。草稿分支已经公开。签名不能防止旧版重放，不合并过期草稿。变更验证器、工作流和数据的 PR 分开审阅。
 5. 合并后核对部署结果和 `public.json`。撤回由 Core 重发全量快照。到期在构建和页面读取时过滤，已打开的页面可刷新。Git 历史、缓存和外部副本仍可能留存。
 
-## v1 数据约定
+## v2 数据约定
 
-验签入口为 [public_release.py](../.github/public_release.py)。输入是最多 512 KiB 的 JSON 对象，仅含 `data` 与 `signature`。将 `data` 按键排序、紧凑 UTF-8 编码，末尾加换行。对 ASCII 文本 `MoyLab/lab-town/public-v1`、换行和这些字节验证 Ed25519 签名。输出 `public.json` 只保留已验证且仍有效的业务字段。
+验签入口为 [public_release.py](../.github/public_release.py)。输入是最多 512 KiB 的 JSON 对象，仅含 `data` 与 `signature`。将 `data` 按键排序、紧凑 UTF-8 编码，末尾加换行。对 ASCII 文本 `MoyLab/lab-town/public-v2`、换行和这些字节验证 Ed25519 签名。输出 `public.json` 只保留已验证且仍有效的业务字段。
 
 | 字段 | 含义 |
 |---|---|
-| `version` | 整数 1 |
+| `version` | 整数 2 |
+| `members[]` | 仅含已同意公开的 `id`、`name`、`memberType` |
 | `entries[]` | `id`、`kind`、`title`、`url`、`expiresAt`。类型为 paper、patent、project 或 resource |
 | `characters[]` | `id` 为 member- 加已登记的 GitHub 数字账号。仅有本次获准分享的 `activity` 和 `presence`，两者可分别为空 |
 | `activity` | `kind` 和 `expiresAt`。仅展示读书、写作、项目或通用差旅状态 |
@@ -24,7 +25,7 @@
 
 所有时间均为 UTC 秒精度，以 Z 结尾。协议不含坐标、树位、动画和渲染引擎字段。二维地图通过 [modules/town-catalog.js](../site/modules/town-catalog.js) 分配建筑和果树，超出容量的记录仍可在地区图鉴中查阅。工具街建筑可以保留，只有快照中有效的已登记工具资源才启用链接。跨区意图显示为到访计划。三维客户端可读取同一份数据，自行选择布局。
 
-仓库内已经公开的美术登记、昵称、角色与图集映射由维护者审核。禁止将私人资料加入登记表。角色的真实活动与业务条目均走内网 Core。`site/town-catalog.json` 和单个角色状态文件只供本地演示，构建不会将其复制到站点。新增业务能力先提供内网受限接口、Skill 和人工确认，再同步更新协议、验证器和渲染测试。
+美术登记只保留角色与图集映射。展示身份和昵称由本人在 Core 确认，未绑定图集时使用预设。禁止将私人资料加入登记表。角色的真实活动与业务条目均走内网 Core。`site/town-catalog.json` 和单个角色状态文件只供本地演示，构建不会将其复制到站点。新增业务能力先提供内网受限接口、Skill 和人工确认，再同步更新协议、验证器和渲染测试。
 
 ## 本地验证
 

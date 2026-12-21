@@ -14,7 +14,7 @@ def sign(data):
     script = """
 const crypto=require("node:crypto");
 const pair=crypto.generateKeyPairSync("ed25519");
-const bytes=Buffer.concat([Buffer.from("MoyLab/lab-town/public-v1\\n"),require("fs").readFileSync(0)]);
+const bytes=Buffer.concat([Buffer.from("MoyLab/lab-town/public-v2\\n"),require("fs").readFileSync(0)]);
 console.log(JSON.stringify([pair.publicKey.export({type:"spki",format:"der"}).toString("base64"),
   crypto.sign(null,bytes,pair.privateKey).toString("base64")]));
 """
@@ -37,7 +37,8 @@ class PublicReleaseTests(unittest.TestCase):
                           expiresAt=self.end, id="a"*32)
         self.person = dict(id="member-236174621", activity=dict(kind="study", expiresAt=self.end),
                            presence=dict(regionId="community", placeId="library", behavior="stay", expiresAt=self.end))
-        self.data = dict(version=1, entries=[self.paper], characters=[self.person])
+        self.member = dict(id=self.person["id"],name="签名昵称",memberType="student")
+        self.data = dict(version=2, members=[self.member], entries=[self.paper], characters=[self.person])
 
     def build(self, key, envelope):
         self.file.write_text(json.dumps(envelope))
@@ -49,7 +50,11 @@ class PublicReleaseTests(unittest.TestCase):
             (self.source / name).write_text("PRIVATE_CANARY")
         self.build(*sign(self.data))
         self.assertEqual(json.loads((self.target / "public.json").read_bytes()), {
-            "version": 1, "entries": [self.paper], "characters": [self.person]})
+            "version": 2, "members": [self.member], "entries": [self.paper], "characters": [self.person]})
+        roster = json.loads((self.target / "member-status/roster.json").read_text())
+        self.assertEqual(list(roster), ["236174621"])
+        self.assertEqual(roster["236174621"]["name"], "签名昵称")
+        self.assertEqual(roster["236174621"]["role"], "ruguoh")
         self.assertIn("data-public", (self.target / "index.html").read_text())
         for name in ("secret.env", "private.json", "debug.js", "town-catalog.json",
                      "member-status/ruguoh.json", "member-status/other.json"):
@@ -73,7 +78,10 @@ class PublicReleaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.build(*sign({**self.data, "characters": [person]}))
         with self.assertRaises(ValueError):
-            self.build(*sign(dict(self.data, version=2)))
+            self.build(*sign(dict(self.data, version=3)))
+        for members in [[], [dict(self.member, email="x")], [self.member]*2, [dict(self.member,name="a@b.c")]]:
+            with self.assertRaises(ValueError):
+                self.build(*sign(dict(self.data, members=members)))
         with self.assertRaises(ValueError):
             module.build(self.source, self.target, key=key)
         self.assertFalse(self.target.exists())
@@ -89,5 +97,6 @@ class PublicReleaseTests(unittest.TestCase):
     def test_no_key_bootstrap_does_not_ingest_local_activity(self):
         module.build(self.source, self.target)
         self.assertEqual(json.loads((self.target / "public.json").read_bytes()),
-                         {"version": 1, "entries": [], "characters": []})
+                         {"version": 2, "members": [], "entries": [], "characters": []})
+        self.assertEqual(json.loads((self.target / "member-status/roster.json").read_text()), {})
         self.assertFalse(list(self.target.rglob("ruguoh.json")))

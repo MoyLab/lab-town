@@ -4,7 +4,7 @@ const publicCharacters = new Map();
 
 // Only this renderer assigns plots, trees and sprites. Extra items stay in the atlas.
 function townFromSnapshot(data, now = Date.now()) {
-  if (data.version !== 1 || !Array.isArray(data.entries) || !Array.isArray(data.characters))
+  if (data.version !== 2 || !Array.isArray(data.entries) || !Array.isArray(data.characters))
     throw new Error("Unsupported public data");
   const projects = [], outputs = [], resources = [];
   const counts = {paper: 0, patent: 0};
