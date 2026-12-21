@@ -38,6 +38,11 @@ class CharacterDataTests(unittest.TestCase):
         ]})
         (self.site / "index.html").write_text("<script src=characters/character-control.js></script>\n<!-- local-demo-start -->\n<button>demo</button>\n<!-- local-demo-end -->\n")
         (self.site / "character-preview.html").write_text("preview")
+        for name in load_script("build-pages").ASSETS:
+            path = self.site / name
+            if not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("asset")
 
     def tearDown(self):
         self.temp.cleanup()

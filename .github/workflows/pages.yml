@@ -17,6 +17,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check snapshot pull request scope
+        shell: bash
+        run: git diff --no-renames --name-only -z HEAD^1 HEAD | python .github/build-pages.py --check-pr
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

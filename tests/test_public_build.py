@@ -2,6 +2,7 @@ from pathlib import Path
 import importlib.util
 import sys
 import tempfile
+import shutil
 import unittest
 import re
 
@@ -12,6 +13,24 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 class PublicBuildTest(unittest.TestCase):
+    def test_missing_script_and_animation_fail_before_creating_site(self):
+        for asset in ("engine/town-map.js", "assets/characters/custom/member-334454412-sleep.png"):
+            with self.subTest(asset=asset), tempfile.TemporaryDirectory() as folder:
+                source = shutil.copytree(ROOT / "site", Path(folder) / "site")
+                (source / asset).unlink()
+                target = Path(folder) / "dist"
+                with self.assertRaisesRegex(ValueError, "Missing"):
+                    module.build(source, target)
+                self.assertFalse(target.exists())
+
+    def test_snapshot_pr_cannot_mix_source_or_unapproved_files(self):
+        module.check_changes([b"site/index.html", b"tests/fixture.py"])
+        module.check_changes([b"public/snapshot.json"])
+        for paths in ([b"public/other.json"], [b"public/snapshot.json", b"site/index.html"],
+                      [b"public/snapshot.json", b"unusual\nname"]):
+            with self.assertRaises(ValueError):
+                module.check_changes(paths)
+
     def test_built_entrypoint_loads_all_rendering_layers_under_a_subpath(self):
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "lab-town"

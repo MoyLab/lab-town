@@ -26,6 +26,11 @@ ASSETS.update(f"atlas/assets/{name}-map.webp" for name in
               ("valley", "papers", "patents", "projects", "resources", "tools", "travel"))
 
 
+def check_changes(files):
+    if any(name.startswith(b"public/") for name in files) and files != [b"public/snapshot.json"]:
+        raise ValueError("Publish only public/snapshot.json in a dedicated pull request")
+
+
 def build(source, destination, *, release=None, key=""):
     context = validate_site(source)
     metadata = {"sourceSha256": None}
@@ -35,16 +40,20 @@ def build(source, destination, *, release=None, key=""):
         if set(member) - {"role", "sprite", "appearance", "characterScale",
                           "footstepEffect", "idleRoute", "animationSet", "poseControls"}:
             raise ValueError("Unexpected roster fields")
-        for suffix in ("", "-sleep", "-tea"):
-            allowed.add(f"assets/characters/custom/{member['role']}{suffix}.png")
-    destination.mkdir(parents=True, exist_ok=False)
+        if member.get("appearance") == "custom":
+            suffixes = ("", "-sleep", "-tea") if member.get("animationSet") == "calico" else ("",)
+            for suffix in suffixes:
+                allowed.add(f"assets/characters/custom/{member['role']}{suffix}.png")
     for name in sorted(allowed):
         path = source / name
         if path.resolve() != source.resolve() / name:
             raise ValueError("Do not publish symlinks")
-        if path.is_file():
-            (destination / name).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, destination / name)
+        if not path.is_file() or not path.stat().st_size:
+            raise ValueError("Missing or empty Pages asset: " + name)
+    destination.mkdir(parents=True, exist_ok=False)
+    for name in sorted(allowed):
+        (destination / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source / name, destination / name)
     index = destination / "index.html"
     public_lines = []
     in_demo_section = False
@@ -74,6 +83,9 @@ def build(source, destination, *, release=None, key=""):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--check-pr"]:
+        check_changes([name for name in sys.stdin.buffer.read().split(b"\0") if name])
+        sys.exit(0)
     release = Path("public/snapshot.json")
     build(Path("site"), Path(sys.argv[1]), release=release if os.path.lexists(release) else None,
           key=os.environ.get("MOYLAB_PAGES_KEY", ""))
