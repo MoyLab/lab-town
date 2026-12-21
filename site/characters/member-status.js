@@ -111,7 +111,11 @@ async function loadPublishedMembers(lookup = null) {
     if (!response.ok) throw new Error("Member roster unavailable.");
     const roster = await response.json();
     const members = await Promise.all(Object.entries(roster).map(async ([account,member],index) => {
-      if (!lookup) member = {name:"演示成员 " + (index+1),memberType:"student",...member};
+      if (lookup) {
+        const profile = publicProfiles.get(account);
+        if (!profile) return null;
+        member = {...member, name:profile.name, memberType:profile.memberType};
+      } else member = {name:"演示成员 " + (index+1),memberType:"student",...member};
       try {
         const [response, characterImage, animationImages] = await Promise.all([
           lookup ? null : fetch(`member-status/${member.role}.json`, {cache: "no-cache"}),

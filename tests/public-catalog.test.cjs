@@ -15,7 +15,7 @@ test("Only Pages omits credentials. The authenticated workbench retains its same
     vm.createContext(context);
     vm.runInContext(fs.readFileSync(path.join(__dirname,"../site/modules/town-catalog.js"),"utf8"),context);
     assert.equal((await context.loadTownCatalog()).outputs.length,0);
-    assert.deepEqual(requests,[[pages?"public.json":"town-catalog.json",
+    assert.deepEqual(requests,[[pages?"data/manifest.json":"town-catalog.json",
       pages?"omit":"same-origin","same-origin","error"]]);
   }
 });
@@ -31,8 +31,17 @@ test("Pages needs just the same-origin snapshot, excludes expired rows, maps arX
     {id:"member-123", activity:{kind:"writing",expiresAt:future},
      presence:{regionId:"papers",placeId:"sakura-library",behavior:"stay",expiresAt:future}},
   ]};
+  const crypto = require("node:crypto");
+  const parts = {members:[],activities:contents.characters,papers:rows,patents:[],projects:[],resources:[],tools:[]};
+  const manifest = {version:2, modules:Object.fromEntries(Object.entries(parts).map(([k,v])=>[k,{
+    count:v.length,sha256:crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex')}]))};
   const context={document:{documentElement:{hasAttribute:()=>true}},location:{protocol:"https:"},
-    fetch:async url=>{ requests.push(url); return {ok:true,json:async()=>contents}; }, console};
+    crypto:crypto.webcrypto, TextDecoder, console:{warn(){}},
+    fetch:async url=>{
+      requests.push(url);
+      return {ok:true,json:async()=>manifest,arrayBuffer:async()=>Buffer.from(JSON.stringify(parts[url.split('/')[1].split('.')[0]]))};
+    }};
+
   vm.createContext(context);
   for(const src of ["modules/town-catalog.js","atlas/regions.js"])
     vm.runInContext(fs.readFileSync(path.join(__dirname,"../site",src),"utf8"),context);
@@ -42,7 +51,8 @@ test("Pages needs just the same-origin snapshot, excludes expired rows, maps arX
   const tool = {url:sites[0].url,name:"Approved tool",expiresAt:future};
   assert.equal(context.publishedTools(sites,[tool])[0].name,tool.name);
   assert.equal(context.publishedTools(sites,[{...tool,expiresAt:"2002-02-01T00:00:00Z"}]).length,0);
-  assert.deepEqual(requests,["public.json"]);
+  assert.equal(requests[0],"data/manifest.json");
+  assert.equal(requests.length,8);
   assert.equal(catalog.outputs.length,25);
   assert.equal(catalog.outputs[0].treeId,"paper-1");
   assert.equal(catalog.outputs[24].treeId,null);
@@ -54,4 +64,7 @@ test("Pages needs just the same-origin snapshot, excludes expired rows, maps arX
   assert.equal(regions[0].records.filter(r=>r.type==="论文").length,25);
   assert.match(regions[0].records[0].summary,/arXiv/);
   assert.ok(regions[0].records.some(r=>r.title==="Mario"));
+  parts.papers=[];
+  assert.equal((await context.loadTownCatalog()).projects.length,0);
+  assert.equal(context.publicCharacter("123").activities.length,0);
 });

@@ -1,4 +1,5 @@
 import json
+import hashlib
 from pathlib import Path
 import shutil
 import subprocess
@@ -59,6 +60,23 @@ class PublicReleaseTests(unittest.TestCase):
         for name in ("secret.env", "private.json", "debug.js", "town-catalog.json",
                      "member-status/ruguoh.json", "member-status/other.json"):
             self.assertFalse((self.target / name).exists(), name)
+
+    def test_data_manifest_is_stable_per_module_and_tracks_the_signed_release(self):
+        self.build(*sign(self.data))
+        directory = self.target / "data"
+        manifest = json.loads((directory / "manifest.json").read_text())
+        self.assertEqual(set(manifest["modules"]), {"members", "activities", "papers", "patents",
+                                                   "projects", "resources", "tools"})
+        for name, info in manifest["modules"].items():
+            blob = (directory / (name+".json")).read_bytes()
+            self.assertEqual(hashlib.sha256(blob).hexdigest(), info["sha256"])
+            self.assertEqual(len(json.loads(blob)), info["count"])
+        self.target = self.path / "next"
+        self.data["entries"] = []
+        self.build(*sign(self.data))
+        next_manifest = json.loads((self.target / "data/manifest.json").read_text())
+        self.assertNotEqual(next_manifest["sourceSha256"], manifest["sourceSha256"])
+        self.assertEqual([k for k in manifest["modules"] if manifest["modules"][k] != next_manifest["modules"][k]], ["papers"])
 
     def test_cannot_override_or_publish_extra_fields(self):
         key, envelope = sign(self.data)

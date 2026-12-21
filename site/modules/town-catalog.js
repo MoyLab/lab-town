@@ -48,18 +48,46 @@ function publicCharacter(account, now = Date.now()) {
   return status;
 }
 
+const publicProfiles = new Map();
+async function loadModules() {
+  const options = {mode:"same-origin",credentials:"omit",redirect:"error",cache:"no-cache"};
+  const res = await fetch("data/manifest.json",options);
+  if (!res.ok) throw Error("Manifest unavailable");
+  const {version,modules} = await res.json();
+  if (version !== 2) throw Error("Unsupported manifest");
+  const names = ["members","activities","papers","patents","projects","resources","tools"];
+  const [members,characters,...sections] = await Promise.all(names.map(async name => {
+    const {sha256,count} = modules[name];
+    if (!/^[0-9a-f]{64}$/.test(sha256)) throw Error("Invalid module digest");
+    const response = await fetch("data/"+name+".json?v="+sha256,{...options,cache:"force-cache"});
+    if (!response.ok) throw Error("Missing module");
+    const raw = await response.arrayBuffer();
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256",raw));
+    if (Array.from(hash,b=>b.toString(16).padStart(2,"0")).join("") !== sha256) throw Error("Stale module");
+    const list = JSON.parse(new TextDecoder().decode(raw));
+    if (!Array.isArray(list) || list.length !== count) throw Error("Incomplete module");
+    return list;
+  }));
+  const catalog = townFromSnapshot({version, characters, entries:sections.flat()});
+  for (const profile of members) publicProfiles.set(profile.id.slice(7), profile);
+  return catalog;
+}
+
 async function loadTownCatalog() {
   const empty = {projects: [], outputs: [], resources: []};
   if (location.protocol === "file:") return empty;
   try {
     publicCharacters.clear();
-    const response = await fetch(publicPage ? "public.json" : "town-catalog.json",
-      {cache: "no-cache", mode: "same-origin", credentials: publicPage ? "omit" : "same-origin", redirect: "error"});
+    publicProfiles.clear();
+    if (publicPage) return await loadModules();
+    const response = await fetch("town-catalog.json",
+      {cache: "no-cache", mode: "same-origin", credentials: "same-origin", redirect: "error"});
     if (!response.ok) throw new Error("Town catalog unavailable.");
     const data = await response.json();
-    if (publicPage) return townFromSnapshot(data);
     return Object.fromEntries(Object.keys(empty).map(key => [key, data[key].filter(record => record.visible)]));
   } catch (error) {
+    publicProfiles.clear();
+    publicCharacters.clear();
     console.warn("Town catalog unavailable.", error);
     return empty;
   }

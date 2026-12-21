@@ -1,6 +1,7 @@
 """Verify a single signed, renderer-neutral snapshot. No Core access or secrets."""
 from datetime import datetime, timezone
 import json
+from hashlib import sha256
 import re
 import subprocess
 import unicodedata
@@ -52,7 +53,7 @@ def check_signature(raw, key):
     return data
 
 
-def public_feed(release, key, context):
+def public_feed(release, key, context, *, metadata=None):
     feed = {"version": 2, "members": [], "entries": [], "characters": []}
     if release is None:
         require(not key, "Once a key is configured, even an empty release must be signed")
@@ -60,6 +61,8 @@ def public_feed(release, key, context):
     require(not release.is_symlink() and release.is_file() and release.stat().st_size <= 524288,
             "Invalid release file")
     data = check_signature(release.read_bytes(), key)
+    if metadata is not None:
+        metadata["sourceSha256"] = sha256(encode(data)).hexdigest()
     exact(data, "version", "members", "entries", "characters")
     require(type(data["version"]) is int and data["version"] == 2 and isinstance(data["members"], list) and isinstance(data["entries"], list)
             and isinstance(data["characters"], list), "Unsupported public protocol")
@@ -116,3 +119,23 @@ def public_feed(release, key, context):
         if activity or presence:
             feed["characters"].append({"id": role, "activity": activity, "presence": presence})
     return feed
+
+
+def encode(value):
+    return (json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode()
+
+
+def split_modules(destination, feed, metadata):
+    directory = destination / "data"
+    directory.mkdir()
+    parts = dict(members=feed["members"], activities=feed["characters"], papers=[], patents=[],
+                 projects=[], resources=[], tools=[])
+    for row in feed["entries"]:
+        name = "tools" if row["url"] in TOOL_LINKS else row["kind"] + "s"
+        parts[name].append(row)
+    modules = {}
+    for name, rows in parts.items():
+        raw = encode(rows)
+        (directory / (name + ".json")).write_bytes(raw)
+        modules[name] = dict(count=len(rows), sha256=sha256(raw).hexdigest())
+    (directory / "manifest.json").write_bytes(encode(dict(version=2, modules=modules, **metadata)))

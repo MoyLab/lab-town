@@ -6,7 +6,7 @@ import shutil
 import sys
 
 from character_data import validate_site
-from public_release import public_feed
+from public_release import public_feed, split_modules
 
 
 # Reviewed rendering inputs only. Never recursively publish arbitrary source files.
@@ -28,7 +28,8 @@ ASSETS.update(f"atlas/assets/{name}-map.webp" for name in
 
 def build(source, destination, *, release=None, key=""):
     context = validate_site(source)
-    feed = public_feed(release, key, context)
+    metadata = {"sourceSha256": None}
+    feed = public_feed(release, key, context, metadata=metadata)
     allowed = ASSETS.copy()
     for member in context["roster"].values():
         if set(member) - {"role", "sprite", "appearance", "characterScale",
@@ -68,6 +69,7 @@ def build(source, destination, *, release=None, key=""):
         raise ValueError("Ambiguous visual binding")
     (destination / "member-status").mkdir(exist_ok=True)
     (destination / "member-status/roster.json").write_text(json.dumps(roster, ensure_ascii=False), encoding="utf-8")
+    split_modules(destination, feed, metadata)
     (destination / "public.json").write_text(json.dumps(feed, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
