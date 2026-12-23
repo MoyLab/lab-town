@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 from avatar_release import published_art
-from character_data import read_json, validate_site
+from character_data import read_json, validate_roster, validate_site
 from public_release import public_feed, split_modules
 
 
@@ -36,31 +36,34 @@ def check_changes(files):
 
 
 def check_cutover(feed, previous_main):
-    # Use the base repository's roster, never one supplied by the candidate snapshot.
+    # The reviewed base establishes the transition, never the list of consenting members.
     if previous_main != "HEAD^1" and not re.fullmatch(r"[0-9a-f]{40}", previous_main):
         raise ValueError("Expected a full previous main revision")
     prior = subprocess.check_output(["git", "ls-tree", "--name-only", previous_main, "--", "public/snapshot.json"])
     if prior:
         return  # A later signed release may withdraw any or all content.
-    roster = read_json(subprocess.check_output(["git", "show", previous_main + ":site/member-status/roster.json"]))
-    if not isinstance(roster, dict) or not roster:
+    try:
+        roster = read_json(subprocess.check_output(["git", "show", previous_main + ":site/member-status/roster.json"]))
+        validate_roster(roster)
+    except ValueError as exc:
+        raise ValueError("First snapshot requires a reviewed previous roster") from exc
+    if not roster:
         raise ValueError("First snapshot requires a reviewed previous roster")
-    illustrated = {m["id"] for m in feed["members"] if m.get("avatar", {}).get("sha256")}
-    if any("member-" + account not in illustrated for account in roster):
-        raise ValueError("First snapshot requires a signed profile and image for each previous member")
-    active_tools = {item["number"] for item in feed["entries"] if item["kind"] == "tool"}
-    if not set(range(1, 6)) <= active_tools:
-        raise ValueError("First snapshot requires active tools 1 through 5")
+    if not feed["members"]:
+        raise ValueError("First snapshot requires at least one signed member profile")
+    if any(not member.get("avatar", {}).get("sha256") for member in feed["members"]):
+        raise ValueError("First snapshot requires a signed custom image for every included member")
 
 
-def build(source, destination, *, release=None, key="", previous_main=None):
+def build(source, destination, *, release=None, key="", previous_main=None, allow_legacy_art=True):
     context = validate_site(source)
     metadata = {"sourceSha256": None}
     images = {}
     feed = public_feed(release, key, context, metadata=metadata, images=images)
     if release is not None and previous_main is not None:
         check_cutover(feed, previous_main)
-    roster, selected, embedded = published_art(context["roster"], feed["members"], images)
+    roster, selected, embedded = published_art(context["roster"], feed["members"], images,
+                                               allow_legacy_art=allow_legacy_art and previous_main is None)
     # Check the reviewed local art library even for unsigned bootstrap builds.
     # Only files needed by visible signed profiles may reach the output.
     library = set()
@@ -120,4 +123,5 @@ if __name__ == "__main__":
     if args.production and not release.is_file():
         parser.error("Production requires public/snapshot.json")
     build(Path("site"), args.destination, release=release if os.path.lexists(release) else None,
-          key=os.environ.get("MOYLAB_PAGES_KEY", ""), previous_main=args.previous_main)
+          key=os.environ.get("MOYLAB_PAGES_KEY", ""), previous_main=args.previous_main,
+          allow_legacy_art=not args.production)

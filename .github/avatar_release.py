@@ -63,7 +63,7 @@ def checked_avatar(avatar):
     return {**view, "sha256": sha256(raw).hexdigest()}, (raw, pixel_hash)
 
 
-def published_art(roster, profiles, images):
+def published_art(roster, profiles, images, *, allow_legacy_art):
     """Select only approved binding data. Never accept a path or alias from a snapshot."""
     rendered, files, embedded = {}, set(), {}
     owners = {entry["role"]: account for account, entry in roster.items()}
@@ -74,7 +74,8 @@ def published_art(roster, profiles, images):
         require(owners.get(role, account) == account, "Ambiguous visual binding")
         base = f"assets/characters/custom/{role}"
         if "avatar" not in profile:
-            art = legacy.copy()
+            # Only offline previews may infer artwork from a legacy binding.
+            art = legacy.copy() if allow_legacy_art else {"role": role, "sprite": 0}
             if art.get("appearance") == "custom":
                 files.add(base + ".png")
         else:
