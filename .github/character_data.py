@@ -120,16 +120,22 @@ def active_status(value, now):
     return result
 
 
-def load_site_context(site):
-    from town_catalog import validate_catalog
-    roster = read_json((site / "member-status/roster.json").read_text(encoding="utf-8"))
+def validate_roster(roster):
     require(isinstance(roster, dict), "Roster must be keyed by GitHub numeric ID.")
     roles = set()
     for github_id, member in roster.items():
-        require(isinstance(github_id, str) and re.fullmatch(r"[0-9]+", github_id), "Invalid GitHub numeric ID.")
+        require(isinstance(github_id, str) and re.fullmatch(r"[1-9][0-9]{0,18}", github_id), "Invalid GitHub numeric ID.")
         require(isinstance(member, dict) and isinstance(member.get("role"), str) and ID.fullmatch(member["role"]), "Invalid role binding.")
+        require(len(member["role"]) <= 80 and (not member["role"].startswith("member-")
+                or member["role"] == "member-" + github_id), "Mismatched role binding.")
         require(member["role"] not in roles, "A role may only be bound to one account.")
         roles.add(member["role"])
+
+
+def load_site_context(site):
+    from town_catalog import validate_catalog
+    roster = read_json((site / "member-status/roster.json").read_text(encoding="utf-8"))
+    validate_roster(roster)
     catalog = validate_catalog((site / "town-catalog.json").read_text(encoding="utf-8"))
     registry = read_json((site / "character-destinations.json").read_text(encoding="utf-8"))
     require(isinstance(registry, dict) and set(registry) == {"version", "destinations"} and type(registry["version"]) is int and registry["version"] == 1, "Unsupported destination registry.")
