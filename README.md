@@ -29,8 +29,8 @@
 
 ## GitHub Pages
 
-正式站点独立运行，仅消费[签名公开数据](docs/public-pages.md)。首次切换可先合并代码。缺少签名快照时只运行验证，原站继续提供服务。核对并配置发布公钥，再由 Core 生成首份获准的签名快照，单独提交数据 PR。保留公钥，清空业务数据也需提交零条目的签名快照。
+正式站点独立运行，仅消费[签名公开数据](docs/public-pages.md)。首次切换可先合并代码。缺少签名快照时只运行验证，原站继续提供服务。核对并配置发布公钥，再由 Core 生成首份签名快照，单独提交数据 PR。可分批上线，首批至少一名已授权成员，每位入选成员的自定义图集都须随快照签名。工具可以暂为空。后续每批提交完整快照，清空业务数据也需保留公钥并提交零条目的签名快照。
 
-在仓库的 Settings → Pages 将 Source 选为 GitHub Actions。合并到 `main` 后，工作流构建并发布正式地图。演示角色、控件和演示页面仅用于本地预览。要在本地检查与公开站点一致的版本，可运行 `python .github/build-pages.py <新目录>`，再用 HTTP 服务打开该目录。
+在仓库的 Settings → Pages 将 Source 选为 GitHub Actions。合并到 `main` 后，工作流构建并发布正式地图。演示角色、控件和演示页面仅用于本地预览。运行 `python .github/build-pages.py <新目录>` 可生成离线预览，再用 HTTP 服务打开该目录。发布前按[首次发布检查](docs/public-pages.md#首次发布检查)核对主线历史和签名快照。
 
 公开地图通过 [数据清单](docs/public-pages.md#静态模块) 读取成员、活动、论文、专利、项目、资源和工具。源码按 site 下的 assets、engine、characters、effects、modules 和 atlas 分区。只将构建输出部署到 Pages。

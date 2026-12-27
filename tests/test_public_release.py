@@ -164,6 +164,17 @@ class PublicReleaseTests(unittest.TestCase):
         self.assertTrue(all(item["count"] == 0 for item in manifest["modules"].values()))
         self.assertFalse((self.target / "assets/characters/custom").exists())
 
+    def test_production_does_not_restore_legacy_art_when_avatar_is_missing(self):
+        key, envelope = sign(self.data)
+        release = self.path / "public/snapshot.json"
+        release.parent.mkdir()
+        release.write_text(json.dumps(envelope))
+        subprocess.run([sys.executable, "-B", str(ROOT / ".github/build-pages.py"), "_site", "--production"],
+                       cwd=self.path, env={**os.environ, "MOYLAB_PAGES_KEY": key}, check=True)
+        roster = json.loads((self.target / "member-status/roster.json").read_bytes())
+        self.assertEqual(roster["236174621"], dict(role="ruguoh", sprite=0, name="签名昵称", memberType="student"))
+        self.assertFalse((self.target / "assets/characters/custom").exists())
+
     def test_first_cutover_uses_the_reviewed_base_and_never_invents_members_or_tools(self):
         from base64 import b64encode
         from test_public_avatar import sheet
@@ -179,27 +190,70 @@ class PublicReleaseTests(unittest.TestCase):
         # Use an isolated tree as the trusted main revision. No local branch or commit is altered.
         image = dict(sprite=0, effect="none", route="default", png=b64encode(sheet()).decode())
         members = [dict(self.member, id="member-" + account, avatar=image) for account in roster]
+        returning = dict(self.member, avatar=image)
+        newcomer = dict(self.member, id="member-73", avatar=image)
         tools = [dict(self.paper, kind="tool", number=i, id=str(i)*32, url=f"https://tools.moylab.org/{i}")
                  for i in range(1, 6)]
         release = self.path / "public/snapshot.json"
         release.parent.mkdir()
 
-        def check(base, people, entries, target, *, allowed=False):
+        def check(base, people, entries, target, *, allowed=False, production=True):
             key, envelope = sign(dict(version=2, members=people, entries=entries, characters=[]))
             release.write_text(json.dumps(envelope))
             result = subprocess.run([sys.executable, "-B", str(ROOT / ".github/build-pages.py"),
-                                     target, "--production", "--previous-main", base],
+                                     target, *(["--production"] if production else []), "--previous-main", base],
                                     cwd=self.path, env={**os.environ, "MOYLAB_PAGES_KEY": key}, capture_output=True)
             self.assertEqual(result.returncode == 0, allowed, result.stderr)
             self.assertEqual((self.path / target).exists(), allowed)
             if not allowed:
                 self.assertIn(b"First snapshot", result.stderr)
 
-        check(before, members[:-1], tools, "_site")
-        check(before, [dict(members[0], avatar=dict(image, png=None)), *members[1:]], tools, "_site")
-        check(before, [self.member, *members[1:]], tools, "_site")
-        check(before, members, tools[:-1], "_site")
-        check(before, members, [*tools[:-1], dict(tools[-1], expiresAt="2020-01-01T00:00:00Z")], "_site")
-        check(before, members, tools, "_launch", allowed=True)
+        for bad in ({}, {"invalid": {"role": "demo"}}, {"0": {"role": "demo"}},
+                    {"73": {}}, {"73": {"role": "member-74"}},
+                    {"73": {"role": "demo"}, "74": {"role": "demo"}}):
+            with self.subTest(previous_roster=bad):
+                roster_path.write_text(json.dumps(bad))
+                git("add", "site/member-status/roster.json")
+                roster_path.write_text(json.dumps(roster))
+                check(git("write-tree"), [newcomer], tools, "_bad")
+        git("add", "site/member-status/roster.json")
+
+        check(before, [], [], "_site")
+        check(before, [], tools, "_site")
+        check(before, [dict(returning, avatar=dict(image, png=None)), newcomer], [], "_site")
+        check(before, [newcomer, self.member], [], "_site", production=False)
+        with self.subTest("a new account also needs its own signed image"):
+            check(before, [*members, dict(self.member, id="member-73")], tools, "_missing")
+
+        with self.subTest("one returning member and no tools"):
+            check(before, [returning], [], "_one", allowed=True)
+            dest = self.path / "_one"
+            self.assertEqual(list(json.loads((dest / "member-status/roster.json").read_bytes())), ["236174621"])
+            self.assertEqual(json.loads((dest / "data/tools.json").read_bytes()), [])
+            self.assertEqual(json.loads((dest / "data/activities.json").read_bytes()), [])
+            custom = dest / "assets/characters/custom"
+            self.assertEqual([p.name for p in custom.iterdir()], ["ruguoh.png"])
+            self.assertEqual((custom / "ruguoh.png").read_bytes(), sheet())
+
+        with self.subTest("only signed and active tools"):
+            check(before, members, [tools[3], dict(tools[0], expiresAt="2020-01-01T00:00:00Z")],
+                  "_sparse", allowed=True, production=False)
+            self.assertEqual(json.loads((self.path / "_sparse/data/tools.json").read_bytes()), [tools[3]])
+
+        check(before, members, tools, "_full", allowed=True)
+        check(before, [newcomer], [], "_launch", allowed=True)
+        dest = self.path / "_launch"
+        self.assertEqual(list(json.loads((dest / "member-status/roster.json").read_bytes())), ["73"])
+        self.assertEqual([p.name for p in (dest / "assets/characters/custom").iterdir()], ["member-73.png"])
         git("add", "public/snapshot.json")
-        check(git("write-tree"), [], [], "_withdrawn", allowed=True)
+        after = git("write-tree")
+        account = next(key for key, row in roster.items() if row.get("footstepEffect") and row.get("idleRoute"))
+        check(after, [dict(self.member, id="member-" + account)], [], "_next", allowed=True, production=False)
+        record = json.loads((self.path / "_next/member-status/roster.json").read_bytes())[account]
+        self.assertFalse({"appearance", "footstepEffect", "idleRoute"} & record.keys())
+        self.assertFalse((self.path / "_next/assets/characters/custom").exists())
+        check(after, [dict(returning, avatar=dict(image, png=None))], [], "_preset", allowed=True)
+        self.assertFalse((self.path / "_preset/assets/characters/custom").exists())
+        check(after, [], [], "_withdrawn", allowed=True)
+        self.assertEqual(json.loads((self.path / "_withdrawn/member-status/roster.json").read_bytes()), {})
+        self.assertFalse((self.path / "_withdrawn/assets/characters/custom").exists())
